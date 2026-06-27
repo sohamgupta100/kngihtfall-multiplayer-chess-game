@@ -1,0 +1,2549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>KnightFall Chess</title>
+<script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"></script>
+<!-- Stockfish WASM – strongest freely available chess engine, runs in-browser -->
+<script src="https://cdn.jsdelivr.net/npm/stockfish@16.0.0/src/stockfish-nnue-16.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#0a0c12;--bg2:#0f1219;--surface:#141720;--surface2:#1a1e2a;--border:#252a38;--border2:#2e3447;--cyan:#00e5ff;--cyan-dim:#00e5ff22;--cyan-mid:#00e5ff55;--amber:#ffb300;--amber-dim:#ffb30022;--red:#ff4757;--red-dim:#ff475722;--green:#00e676;--text:#e8eaf0;--text2:#8892a4;--text3:#4a5168}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh;overflow-x:hidden}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+.screen{display:none;min-height:100vh;animation:fadeIn .3s ease}.screen.active{display:flex;flex-direction:column}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.display{font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:.03em}
+.mono{font-family:'JetBrains Mono',monospace}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 24px;border-radius:8px;font-family:'Rajdhani',sans-serif;font-weight:600;font-size:1rem;letter-spacing:.05em;cursor:pointer;border:none;transition:all .18s;user-select:none;text-transform:uppercase}
+.btn:active{transform:scale(.97)}
+.btn-cyan{background:linear-gradient(135deg,#00c8e0,#00e5ff);color:#0a0c12}.btn-cyan:hover{box-shadow:0 0 24px var(--cyan-mid);filter:brightness(1.1)}
+.btn-outline{background:transparent;color:var(--cyan);border:1px solid var(--cyan)}.btn-outline:hover{background:var(--cyan-dim)}
+.btn-ghost{background:var(--surface2);color:var(--text2);border:1px solid var(--border)}.btn-ghost:hover{background:var(--border);color:var(--text)}
+.btn-amber{background:linear-gradient(135deg,#e6a000,#ffb300);color:#0a0c12}.btn-amber:hover{box-shadow:0 0 24px #ffb30055;filter:brightness(1.1)}
+.btn-red{background:transparent;color:var(--red);border:1px solid var(--red)}.btn-red:hover{background:var(--red-dim)}
+.btn:disabled{opacity:.3;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-sm{padding:7px 14px;font-size:.82rem}.btn-icon{width:36px;height:36px;padding:0;border-radius:6px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px}
+input[type=text],input[type=number]{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-family:'Inter',sans-serif;font-size:.9rem;padding:10px 14px;width:100%;outline:none;transition:border-color .18s}
+input:focus{border-color:var(--cyan)}input::placeholder{color:var(--text3)}
+.label{font-size:.68rem;text-transform:uppercase;letter-spacing:.12em;color:var(--text3);font-weight:500}
+.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em}
+.badge-cyan{background:var(--cyan-dim);color:var(--cyan);border:1px solid var(--cyan-mid)}
+.badge-amber{background:var(--amber-dim);color:var(--amber);border:1px solid #ffb30055}
+.badge-green{background:#00e67622;color:var(--green);border:1px solid #00e67655}
+.badge-red{background:var(--red-dim);color:var(--red);border:1px solid #ff475555}
+.scroll-y{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border2) transparent}
+
+/* HOME */
+#screen-home{background:radial-gradient(ellipse 80% 60% at 50% -10%,#00e5ff09 0%,transparent 70%),var(--bg);align-items:center;justify-content:center;text-align:center;padding:40px 20px;gap:0}
+.home-logo{margin-bottom:48px}
+.logo-icon{width:80px;height:80px;margin:0 auto 16px;background:linear-gradient(135deg,var(--surface2),var(--surface));border:1px solid var(--border2);border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:2.8rem;box-shadow:0 0 40px var(--cyan-dim),inset 0 1px 0 #ffffff0a}
+.home-logo h1{font-family:'Rajdhani',sans-serif;font-size:3.2rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.home-logo h1 span{color:var(--cyan)}
+.home-logo p{color:var(--text2);font-size:.9rem;margin-top:6px;letter-spacing:.04em}
+.mode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;max-width:760px;width:100%}
+.mode-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px 24px;cursor:pointer;transition:all .22s;text-align:left;position:relative;overflow:hidden}
+.mode-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .22s;background:radial-gradient(ellipse at top left,var(--cyan-dim),transparent 60%)}
+.mode-card:hover{border-color:var(--cyan);transform:translateY(-3px)}.mode-card:hover::before{opacity:1}
+.mode-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin-bottom:16px;background:var(--surface2);border:1px solid var(--border2)}
+.mode-card h3{font-family:'Rajdhani',sans-serif;font-size:1.2rem;font-weight:700;letter-spacing:.04em;margin-bottom:6px}
+.mode-card p{font-size:.82rem;color:var(--text2);line-height:1.5}
+.mode-tag{position:absolute;top:16px;right:16px}
+
+/* SHARED NAV */
+.screen-nav{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--bg2);flex-shrink:0}
+.nav-title{font-family:'Rajdhani',sans-serif;font-size:1.1rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.screen-body{flex:1;padding:28px 20px;max-width:960px;width:100%;margin:0 auto}
+
+/* TOURNAMENT */
+.t-tabs{display:flex;gap:2px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:24px}
+.t-tab{flex:1;padding:8px 12px;border-radius:8px;border:none;background:transparent;color:var(--text2);font-family:'Rajdhani',sans-serif;font-weight:600;font-size:.9rem;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;transition:all .18s}
+.t-tab.active{background:var(--surface2);color:var(--cyan);box-shadow:0 0 12px var(--cyan-dim)}
+.t-panel{display:none}.t-panel.active{display:block}
+.round-hd{font-family:'Rajdhani',sans-serif;font-size:.78rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--text3);margin-bottom:12px;display:flex;align-items:center;gap:10px}
+.round-hd::after{content:'';flex:1;height:1px;background:var(--border)}
+.fix-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin-bottom:28px}
+.fix-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.fix-card.live{border-color:var(--cyan);box-shadow:0 0 14px var(--cyan-dim)}
+.fix-card.done{opacity:.6}
+.fix-match{display:flex;align-items:center;gap:10px}
+.fix-player{flex:1;font-size:.9rem;font-weight:500}
+.fix-player.winner{color:var(--cyan);font-weight:700}
+.fix-score{font-family:'JetBrains Mono',monospace;font-size:.95rem;color:var(--text2);background:var(--surface2);padding:4px 10px;border-radius:6px;min-width:38px;text-align:center}
+
+/* LEADERBOARD */
+.lb-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.lb-table{width:100%;border-collapse:collapse}
+.lb-table th{font-size:.65rem;text-transform:uppercase;letter-spacing:.12em;color:var(--text3);font-weight:500;padding:10px 14px;border-bottom:1px solid var(--border);text-align:left;background:var(--bg2)}
+.lb-table td{padding:12px 14px;border-bottom:1px solid var(--border);font-size:.875rem;vertical-align:middle}
+.lb-table tr:last-child td{border-bottom:none}
+.lb-table tbody tr:hover td{background:var(--surface2)}
+.lb-rank{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:.9rem}
+.lb-rank.r1{color:var(--amber)}.lb-rank.r2{color:#c0c8d4}.lb-rank.r3{color:#cd7f32}
+.lb-pts{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--cyan)}
+.lb-stat{font-family:'JetBrains Mono',monospace;color:var(--text2);font-size:.82rem}
+
+/* ROLE SELECTION SCREEN */
+#screen-role{background:radial-gradient(ellipse 80% 60% at 50% -10%,#00e5ff09 0%,transparent 70%),var(--bg);align-items:center;justify-content:center;text-align:center;padding:40px 20px}
+.role-card{background:var(--surface);border:2px solid var(--border);border-radius:16px;padding:28px 24px;cursor:pointer;transition:all .22s;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;min-width:160px}
+.role-card:hover{transform:translateY(-4px)}
+.role-card.white-role:hover{border-color:#f0eef8;box-shadow:0 0 20px #f0eef822}
+.role-card.black-role:hover{border-color:var(--cyan);box-shadow:0 0 20px var(--cyan-dim)}
+.role-card.spectator-role:hover{border-color:var(--amber);box-shadow:0 0 20px var(--amber-dim)}
+.role-avatar{width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:2rem}
+.role-name{font-family:'Rajdhani',sans-serif;font-size:1.1rem;font-weight:700;letter-spacing:.05em}
+.role-desc{font-size:.78rem;color:var(--text2);line-height:1.4}
+
+/* GAME SCREEN */
+#screen-game{flex-direction:column}
+.game-hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;border-bottom:1px solid var(--border);background:var(--bg2);flex-shrink:0;gap:12px;flex-wrap:wrap}
+.gh-side{display:flex;align-items:center;gap:10px}
+.p-plate{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 14px;transition:border-color .2s,box-shadow .2s}
+.p-plate.on-turn{border-color:var(--cyan);box-shadow:0 0 12px var(--cyan-dim)}
+.p-avatar{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.85rem;font-weight:700;font-family:'Rajdhani',sans-serif}
+.p-name{font-size:.85rem;font-weight:600}
+.p-sub{font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.08em}
+.gh-center{display:flex;flex-direction:column;align-items:center;gap:4px}
+.g-status{font-family:'JetBrains Mono',monospace;font-size:.76rem;color:var(--text2);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:5px 14px;transition:all .2s}
+.g-status.check{color:var(--red);border-color:var(--red);background:var(--red-dim)}
+.spectator-bar{background:var(--amber-dim);border-bottom:1px solid #ffb30044;padding:6px 20px;text-align:center;font-size:.75rem;color:var(--amber);font-weight:500;letter-spacing:.04em;flex-shrink:0}
+.game-body{flex:1;display:flex;overflow:hidden;min-height:0}
+/* Board column: takes all remaining space; board is sized by JS to fill height */
+.board-col{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 16px;flex:1;min-width:0;gap:6px}
+/* Side panel: fixed 280px, scrolls internally */
+.side-col{width:280px;flex-shrink:0;border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.ss{padding:12px 14px;border-bottom:1px solid var(--border);flex-shrink:0}
+.ss.grow{flex:1;overflow:hidden;display:flex;flex-direction:column}
+#board-wrap{position:relative;flex-shrink:0}
+canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 4px 32px rgba(80,30,5,0.45),0 0 0 2px #3D1F0A}
+#drag-canvas{position:absolute;top:0;left:0;pointer-events:none;border-radius:8px}
+/* Player info row above/below board */
+.cap-row{display:flex;align-items:center;gap:10px;width:100%}
+.cap-lbl{font-size:.62rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);width:36px;flex-shrink:0}
+.cap-strip{font-size:.9rem;letter-spacing:1px;min-height:1.1rem;color:var(--text2);flex:1}
+/* Timer shown next to player name */
+.player-timer{font-family:'JetBrains Mono',monospace;font-size:1.1rem;font-weight:700;padding:4px 10px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);min-width:72px;text-align:center;transition:color .3s,border-color .3s}
+.player-timer.active{color:var(--cyan);border-color:var(--cyan)}
+.player-timer.low{color:var(--red);border-color:var(--red);animation:pulse .8s infinite alternate}
+@keyframes pulse{from{opacity:1}to{opacity:.5}}
+#move-list{font-family:'JetBrains Mono',monospace;font-size:.73rem;overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:var(--border2) transparent}
+.mv-pair{display:flex;align-items:baseline;gap:4px;padding:3px 0;border-bottom:1px solid var(--border)}
+.mv-num{color:var(--text3);min-width:20px;font-size:.67rem}
+.mv-cell{flex:1;padding:2px 6px;border-radius:4px;color:var(--text2);cursor:default;transition:background .12s}
+.mv-cell:hover{background:var(--surface2);color:var(--text)}.mv-cell.cur{color:var(--cyan);font-weight:500}
+.side-btns{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+/* Move navigation row */
+.nav-btns{display:flex;gap:4px;padding:6px 12px 0;flex-shrink:0}
+.nav-btns .btn{flex:1;font-size:1rem;padding:6px 0}
+/* Review mode banner */
+.review-bar{background:#ffb30014;border-bottom:1px solid #ffb30033;padding:5px 14px;text-align:center;font-size:.72rem;color:var(--amber);font-weight:500;flex-shrink:0;display:none}
+.review-bar.show{display:block}
+/* Draw offer banner */
+.draw-banner{background:#00e67614;border:1px solid #00e67644;border-radius:8px;padding:10px 14px;margin:8px 14px;display:none;flex-direction:column;gap:8px;flex-shrink:0}
+.draw-banner.show{display:flex}
+/* Time control picker */
+.tc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.tc-btn{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 6px;cursor:pointer;text-align:center;transition:all .18s;color:var(--text)}
+.tc-btn:hover{border-color:var(--cyan);color:var(--cyan)}
+.tc-btn.selected{border-color:var(--cyan);background:var(--cyan-dim);color:var(--cyan)}
+.tc-btn .tc-name{font-family:'Rajdhani',sans-serif;font-weight:700;font-size:.95rem;letter-spacing:.04em}
+.tc-btn .tc-sub{font-size:.68rem;color:var(--text3);margin-top:2px}
+.tc-btn.selected .tc-sub{color:var(--cyan-mid)}
+
+@media(max-width:860px){.game-body{flex-direction:column}.side-col{width:100%;border-left:none;border-top:1px solid var(--border);max-height:260px}#move-list{max-height:100px}.fix-grid{grid-template-columns:1fr}}
+@media(max-width:500px){.home-logo h1{font-size:2.4rem}.mode-grid{grid-template-columns:1fr}.screen-body{padding:14px}.game-hdr{padding:8px 12px}}
+
+/* ═══════════ REVIEW SCREEN ═══════════ */
+#screen-review{flex-direction:column;background:var(--bg)}
+.rv-header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--bg2);flex-shrink:0;flex-wrap:wrap}
+.rv-header .rv-title{font-family:"Rajdhani",sans-serif;font-size:1.1rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.rv-body{flex:1;display:flex;overflow:hidden;min-height:0}
+/* Left: board */
+.rv-board-col{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;flex:1;min-width:0;gap:8px}
+#rv-board-wrap{position:relative;flex-shrink:0}
+#rv-canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 4px 32px rgba(80,30,5,0.45),0 0 0 2px #3D1F0A}
+/* Right: analysis panel */
+.rv-panel{width:320px;flex-shrink:0;border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.rv-section{padding:12px 14px;border-bottom:1px solid var(--border);flex-shrink:0}
+.rv-section.grow{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border2) transparent}
+/* Engine progress */
+.engine-status{display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--text2)}
+.engine-dot{width:7px;height:7px;border-radius:50%;background:var(--text3);flex-shrink:0;transition:background .3s}
+.engine-dot.analyzing{background:var(--amber);animation:pulse .8s infinite alternate}
+.engine-dot.ready{background:var(--green)}
+/* Eval bar */
+.eval-bar-wrap{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin:8px 0 4px}
+.eval-bar-fill{height:100%;background:linear-gradient(90deg,#D2A028,#F5C842);border-radius:4px;transition:width .4s ease}
+.eval-label{display:flex;justify-content:space-between;font-size:.68rem;color:var(--text3);font-family:"JetBrains Mono",monospace}
+/* Nav row */
+.rv-nav{display:flex;gap:4px;padding:8px 14px;flex-shrink:0;border-bottom:1px solid var(--border)}
+.rv-nav .btn{flex:1;font-size:1rem;padding:7px 0}
+/* Move list with classification badges */
+#rv-move-list{padding:4px 0}
+.rv-mv-pair{display:flex;align-items:stretch;gap:4px;padding:2px 0;border-bottom:1px solid var(--border)}
+.rv-mv-num{color:var(--text3);min-width:22px;font-size:.67rem;padding:4px 0;font-family:"JetBrains Mono",monospace}
+.rv-mv-cell{flex:1;padding:4px 6px;border-radius:4px;cursor:pointer;transition:background .12s;font-family:"JetBrains Mono",monospace;font-size:.75rem}
+.rv-mv-cell:hover{background:var(--surface2)}
+.rv-mv-cell.rv-cur{background:var(--surface2);outline:1px solid var(--cyan)}
+.rv-mv-cell .mv-san{font-weight:500;color:var(--text)}
+.rv-mv-cell .mv-ann{font-size:.65rem;margin-left:3px}
+/* classification colours */
+.ann-best{color:#00e676}.ann-excellent{color:#69f0ae}.ann-good{color:#b9f6ca}
+.ann-inaccuracy{color:#ffb300}.ann-mistake{color:#ff9100}.ann-blunder{color:#ff1744}
+.ann-book{color:#80d8ff}.ann-forced{color:#8892a4}
+/* Analysis detail card */
+.analysis-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
+.analysis-card .ac-move{font-family:"Rajdhani",sans-serif;font-size:1.1rem;font-weight:700;margin-bottom:6px}
+.analysis-card .ac-row{display:flex;align-items:center;justify-content:space-between;font-size:.78rem;margin-bottom:4px}
+.analysis-card .ac-label{color:var(--text3)}
+.analysis-card .ac-val{font-family:"JetBrains Mono",monospace;font-weight:600}
+.best-move-line{background:var(--cyan-dim);border:1px solid var(--cyan-mid);border-radius:8px;padding:10px 14px;margin-top:8px}
+.best-move-line .bml-label{font-size:.65rem;text-transform:uppercase;letter-spacing:.1em;color:var(--cyan);margin-bottom:4px}
+.best-move-line .bml-moves{font-family:"JetBrains Mono",monospace;font-size:.8rem;color:var(--text);line-height:1.6}
+/* Accuracy summary */
+.acc-row{display:flex;gap:10px;margin-bottom:12px}
+.acc-card{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center}
+.acc-card .ac-name{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:6px}
+.acc-card .ac-pct{font-family:"Rajdhani",sans-serif;font-size:1.6rem;font-weight:700;color:var(--cyan)}
+.acc-card .ac-sub{font-size:.68rem;color:var(--text2);margin-top:2px}
+.class-summary{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.cs-pill{font-size:.68rem;padding:3px 8px;border-radius:20px;font-family:"JetBrains Mono",monospace}
+/* Loading state */
+.analyzing-overlay{position:absolute;inset:0;background:#0a0c12cc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-radius:8px;z-index:10}
+.spin{width:32px;height:32px;border:3px solid var(--border2);border-top-color:var(--cyan);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:860px){.rv-body{flex-direction:column}.rv-panel{width:100%;border-left:none;border-top:1px solid var(--border);max-height:300px}}
+</style>
+</head>
+<body>
+
+<!-- ===== HOME ===== -->
+<div id="screen-home" class="screen active">
+  <div class="home-logo">
+    <div class="logo-icon">&#9823;</div>
+    <h1>Knight<span>Fall</span></h1>
+    <p>Competitive Chess Platform</p>
+  </div>
+  <div class="mode-grid">
+    <div class="mode-card" onclick="showScreen('screen-duel-setup')">
+      <div class="mode-icon">&#9876;&#65039;</div>
+      <h3>1v1 Duel</h3>
+      <p>Face off against a friend on the same device. Classic head-to-head chess with full move history.</p>
+      <div class="mode-tag"><span class="badge badge-cyan">2 Players</span></div>
+    </div>
+    <div class="mode-card" onclick="showScreen('screen-tournament-setup')">
+      <div class="mode-icon">&#127942;</div>
+      <h3>Tournament</h3>
+      <p>Round-robin championship. Generate fixtures, enter private match rooms, and climb the live leaderboard.</p>
+      <div class="mode-tag"><span class="badge badge-amber">3&#8211;8 Players</span></div>
+    </div>
+  </div>
+  <p style="margin-top:52px;font-size:.75rem;color:var(--text3)">Click or drag pieces &middot; Valid moves highlighted &middot; Auto-queen on promotion</p>
+</div>
+
+<!-- ===== DUEL SETUP ===== -->
+<div id="screen-duel-setup" class="screen">
+  <div class="screen-nav">
+    <button class="btn btn-ghost btn-sm btn-icon" onclick="showScreen('screen-home')">&larr;</button>
+    <span class="nav-title">1v1 Duel Setup</span>
+  </div>
+  <div class="screen-body" style="display:flex;align-items:center;justify-content:center">
+    <div class="card" style="max-width:480px;width:100%">
+      <h2 class="display" style="font-size:1.4rem;margin-bottom:4px">Match Setup</h2>
+      <p style="color:var(--text2);font-size:.85rem;margin-bottom:24px">Enter names and choose a time control.</p>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div><div class="label" style="margin-bottom:6px">&#9814; White</div><input type="text" id="duel-p1" placeholder="Player 1" maxlength="20"/></div>
+        <div><div class="label" style="margin-bottom:6px">&#9820; Black</div><input type="text" id="duel-p2" placeholder="Player 2" maxlength="20"/></div>
+        <div>
+          <div class="label" style="margin-bottom:10px">&#9201; Time Control</div>
+          <div class="tc-grid" id="duel-tc-grid"></div>
+        </div>
+        <button class="btn btn-cyan" style="margin-top:8px;width:100%" onclick="startDuel()">Start Match</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== TOURNAMENT SETUP ===== -->
+<div id="screen-tournament-setup" class="screen">
+  <div class="screen-nav">
+    <button class="btn btn-ghost btn-sm btn-icon" onclick="showScreen('screen-home')">&larr;</button>
+    <span class="nav-title">Tournament Setup</span>
+  </div>
+  <div class="screen-body" style="display:flex;flex-direction:column;align-items:center">
+    <div class="card" style="max-width:560px;width:100%">
+      <h2 class="display" style="font-size:1.4rem;margin-bottom:4px">Create Tournament</h2>
+      <p style="color:var(--text2);font-size:.85rem;margin-bottom:24px">Set the number of players and their names. A round-robin schedule is generated automatically &#8212; every player faces every other player once. Each match opens in its own tab so players can join from different devices.</p>
+      <div style="margin-bottom:20px">
+        <div class="label" style="margin-bottom:6px">Number of Players (3&#8211;8)</div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <input type="number" id="player-count" min="3" max="8" value="4" style="width:100px"/>
+          <button class="btn btn-outline btn-sm" onclick="buildNameFields()">Set &rarr;</button>
+        </div>
+      </div>
+      <div id="name-fields" style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px"></div>
+      <div>
+        <div class="label" style="margin-bottom:10px">&#9201; Time Control</div>
+        <div class="tc-grid" id="tourn-tc-grid"></div>
+      </div>
+      <button class="btn btn-amber" style="width:100%;margin-top:4px" id="start-tournament-btn" onclick="startTournament()" disabled>&#127942; Generate Tournament</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== TOURNAMENT HUB ===== -->
+<div id="screen-tournament-hub" class="screen">
+  <div class="screen-nav">
+    <button class="btn btn-ghost btn-sm btn-icon" onclick="confirmExitTournament()">&larr;</button>
+    <span class="nav-title" id="hub-title">Tournament</span>
+    <span id="hub-badge" class="badge badge-cyan" style="margin-left:auto"></span>
+    <button class="btn btn-ghost btn-sm" onclick="confirmExitTournament()">Exit</button>
+  </div>
+  <div class="screen-body">
+    <div class="t-tabs">
+      <button class="t-tab active" onclick="switchTab('fixtures')">Fixtures</button>
+      <button class="t-tab" onclick="switchTab('leaderboard')">Leaderboard</button>
+    </div>
+    <div class="t-panel active" id="tab-fixtures"><div id="fixtures-container"></div></div>
+    <div class="t-panel" id="tab-leaderboard"><div id="leaderboard-container"></div></div>
+  </div>
+</div>
+
+<!-- ===== ROLE SELECTION (shown in new tab for tournament rooms) ===== -->
+<div id="screen-role" class="screen">
+  <div style="max-width:600px;width:100%;margin:0 auto;padding:20px">
+    <div style="margin-bottom:40px">
+      <div style="font-size:2rem;margin-bottom:8px">&#127942;</div>
+      <h2 class="display" style="font-size:1.6rem;margin-bottom:6px">Match Room</h2>
+      <div id="role-match-label" style="color:var(--text2);font-size:.9rem;margin-bottom:4px"></div>
+      <div id="role-round-label" class="label"></div>
+    </div>
+    <p style="color:var(--text2);font-size:.9rem;margin-bottom:32px;line-height:1.6">
+      Who are you in this match? Select your role to join the room. Players may only move their own pieces. Spectators can watch but not interact with the board.
+    </p>
+    <div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap" id="role-buttons"></div>
+  </div>
+</div>
+
+<!-- ===== GAME / MATCH ROOM ===== -->
+<div id="screen-game" class="screen">
+  <div class="game-hdr">
+    <div class="gh-side">
+      <button class="btn btn-ghost btn-sm btn-icon" id="game-back-btn" onclick="handleGameBack()">&larr;</button>
+      <div class="p-plate" id="plate-white">
+        <div class="p-avatar" style="background:#e8eaf018;color:var(--text)" id="av-white">W</div>
+        <div><div class="p-name" id="name-white">White</div><div class="p-sub">White pieces</div></div>
+      </div>
+    </div>
+    <div class="gh-center">
+      <div class="display" style="font-size:.9rem;color:var(--text3);letter-spacing:.1em" id="room-label">Match Room</div>
+      <div class="g-status" id="game-status">White to move</div>
+    </div>
+    <div class="gh-side" style="flex-direction:row-reverse">
+      <div class="p-plate" id="plate-black">
+        <div class="p-avatar" style="background:#1a1e2a;color:var(--text);border:1px solid var(--border2)" id="av-black">B</div>
+        <div style="text-align:right"><div class="p-name" id="name-black">Black</div><div class="p-sub">Black pieces</div></div>
+      </div>
+    </div>
+  </div>
+  <!-- Spectator banner (shown only in spectator mode) -->
+  <div id="spectator-bar" class="spectator-bar" style="display:none">
+    &#128065;&#65039; You are watching as a Spectator &mdash; board is read-only
+  </div>
+  <!-- Review mode banner: shown when browsing history -->
+  <div class="review-bar" id="review-bar">&#9654;&#9646;&#9646; Reviewing move history &mdash; make a move or press <strong>&#9654;&#9654;</strong> to return to live</div>
+  <div class="game-body">
+    <div class="board-col">
+      <!-- Top player row: label + captured pieces + timer -->
+      <div class="cap-row" id="top-player-row">
+        <span class="cap-lbl" id="top-cap-lbl">Black</span>
+        <div id="top-cap-strip" class="cap-strip"></div>
+        <div class="player-timer" id="timer-top">&#8212;</div>
+      </div>
+      <div id="board-wrap"><canvas id="chess-canvas"></canvas><canvas id="drag-canvas"></canvas></div>
+      <!-- Bottom player row: label + captured pieces + timer -->
+      <div class="cap-row" id="bottom-player-row">
+        <span class="cap-lbl" id="bottom-cap-lbl">White</span>
+        <div id="bottom-cap-strip" class="cap-strip"></div>
+        <div class="player-timer" id="timer-bottom">&#8212;</div>
+      </div>
+    </div>
+    <div class="side-col">
+      <!-- Role badge -->
+      <div class="ss" id="role-info-bar">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div><div class="label" style="margin-bottom:4px">Your Role</div><div id="role-display" style="font-size:.85rem;font-weight:600;color:var(--text)">&#8212;</div></div>
+          <span id="role-badge" class="badge"></span>
+        </div>
+      </div>
+      <!-- Tournament score -->
+      <div class="ss" id="score-line" style="display:none">
+        <div class="label" style="margin-bottom:8px">Match Score</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+          <span style="font-size:.82rem;font-weight:500;color:var(--text2)" id="sc-left">P1</span>
+          <span class="mono" style="font-size:1.5rem;font-weight:700;color:var(--cyan)" id="sc-display">0 &ndash; 0</span>
+          <span style="font-size:.82rem;font-weight:500;color:var(--text2)" id="sc-right">P2</span>
+        </div>
+        <div class="label" style="font-size:.6rem">Win=1pt &middot; Draw=0.5pt &middot; Loss=0pt</div>
+      </div>
+      <!-- Move history -->
+      <div class="ss grow">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-shrink:0">
+          <span class="label">Move History</span>
+          <span class="mono" style="font-size:.68rem;color:var(--text3)" id="move-count">0 moves</span>
+        </div>
+        <div id="move-list" class="scroll-y">
+          <div id="move-empty" style="color:var(--text3);font-size:.75rem;padding:4px 0">No moves yet.</div>
+        </div>
+      </div>
+      <!-- Draw offer banner (shown to the opponent when draw is offered) -->
+      <div class="draw-banner" id="draw-banner">
+        <div style="font-size:.82rem;color:var(--green);font-weight:600">&#129309; Draw offered</div>
+        <div style="font-size:.76rem;color:var(--text2)" id="draw-banner-msg">Your opponent offers a draw.</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-ghost btn-sm" style="flex:1;font-size:.75rem" onclick="respondDraw(false)">Decline</button>
+          <button class="btn btn-cyan btn-sm" style="flex:1;font-size:.75rem" onclick="respondDraw(true)">Accept &#10003;</button>
+        </div>
+      </div>
+      <!-- Move navigation (back/forward through history) -->
+      <div class="nav-btns">
+        <button class="btn btn-ghost" id="btn-nav-start"  onclick="navTo(0)"       title="First move">&#9664;&#9664;</button>
+        <button class="btn btn-ghost" id="btn-nav-back"   onclick="navBy(-1)"      title="Previous move">&#9664;</button>
+        <button class="btn btn-ghost" id="btn-nav-fwd"    onclick="navBy(1)"       title="Next move">&#9654;</button>
+        <button class="btn btn-ghost" id="btn-nav-end"    onclick="navToEnd()"     title="Latest move">&#9654;&#9654;</button>
+      </div>
+      <!-- Action buttons -->
+      <div class="side-btns">
+        <button id="btn-undo" class="btn btn-ghost" style="flex:1;font-size:.76rem" disabled>&larr; Undo</button>
+        <button class="btn btn-ghost" style="flex:1;font-size:.76rem" onclick="flipBoard()">&#8645; Flip</button>
+        <button id="btn-draw" class="btn btn-ghost" style="flex:1;font-size:.76rem" onclick="offerDraw()">&#189; Draw</button>
+        <button class="btn btn-red" style="font-size:.76rem;padding:7px 10px" onclick="resetCurrentGame()">&#8635;</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== REVIEW SCREEN ===== -->
+<div id="screen-review" class="screen">
+  <div class="rv-header">
+    <button class="btn btn-ghost btn-sm btn-icon" onclick="closeReview()">&#8592;</button>
+    <div class="rv-title">&#128202; Game Analysis</div>
+    <div class="engine-status" style="margin-left:8px">
+      <div class="engine-dot" id="rv-engine-dot"></div>
+      <span id="rv-engine-label">Loading Stockfish&hellip;</span>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+      <span id="rv-result-badge" class="badge badge-cyan"></span>
+      <span id="rv-players-label" style="font-size:.82rem;color:var(--text2)"></span>
+    </div>
+  </div>
+  <div class="rv-body">
+    <!-- Board -->
+    <div class="rv-board-col">
+      <div id="rv-board-wrap" style="position:relative">
+        <canvas id="rv-canvas"></canvas>
+        <!-- Best-move arrow drawn on top -->
+        <canvas id="rv-arrow-canvas" style="position:absolute;top:0;left:0;pointer-events:none;border-radius:8px"></canvas>
+        <div class="analyzing-overlay" id="rv-analyzing" style="display:none">
+          <div class="spin"></div>
+          <div style="font-size:.82rem;color:var(--text2)" id="rv-analyzing-msg">Analysing with Stockfish 16&hellip;</div>
+        </div>
+      </div>
+      <!-- Eval bar -->
+      <div style="width:100%;max-width:520px;padding:0 4px">
+        <div class="eval-bar-wrap"><div class="eval-bar-fill" id="rv-eval-fill" style="width:50%"></div></div>
+        <div class="eval-label"><span id="rv-eval-white">0.00</span><span id="rv-eval-black">0.00</span></div>
+      </div>
+    </div>
+    <!-- Analysis panel -->
+    <div class="rv-panel">
+      <!-- Accuracy summary (shown after analysis) -->
+      <div class="rv-section" id="rv-summary" style="display:none">
+        <div class="label" style="margin-bottom:10px">Accuracy</div>
+        <div class="acc-row">
+          <div class="acc-card"><div class="ac-name" id="rv-w-name">White</div><div class="ac-pct" id="rv-w-acc">—</div><div class="ac-sub">accuracy</div></div>
+          <div class="acc-card"><div class="ac-name" id="rv-b-name">Black</div><div class="ac-pct" id="rv-b-acc">—</div><div class="ac-sub">accuracy</div></div>
+        </div>
+        <div class="class-summary" id="rv-class-summary"></div>
+      </div>
+      <!-- Current move detail -->
+      <div class="rv-section" id="rv-detail">
+        <div class="label" style="margin-bottom:8px">Move Analysis</div>
+        <div id="rv-detail-body" style="color:var(--text3);font-size:.8rem">Navigate moves to see analysis.</div>
+      </div>
+      <!-- Nav controls -->
+      <div class="rv-nav">
+        <button class="btn btn-ghost" id="rv-btn-start"  onclick="rvNavTo(0)">&#9664;&#9664;</button>
+        <button class="btn btn-ghost" id="rv-btn-back"   onclick="rvNavBy(-1)">&#9664;</button>
+        <button class="btn btn-ghost" id="rv-btn-fwd"    onclick="rvNavBy(1)">&#9654;</button>
+        <button class="btn btn-ghost" id="rv-btn-end"    onclick="rvNavTo(rvMoves.length)">&#9654;&#9654;</button>
+      </div>
+      <!-- Move list -->
+      <div class="rv-section grow">
+        <div class="label" style="margin-bottom:8px">Moves</div>
+        <div id="rv-move-list" class="scroll-y"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- GAME OVER MODAL -->
+<div id="modal" style="display:none;position:fixed;inset:0;background:#000c;backdrop-filter:blur(8px);z-index:100;align-items:center;justify-content:center">
+  <div style="background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:36px 32px;max-width:380px;width:90%;text-align:center">
+    <div id="modal-icon" style="font-size:3rem;margin-bottom:12px"></div>
+    <h2 id="modal-title" class="display" style="font-size:1.5rem;margin-bottom:8px"></h2>
+    <p id="modal-body" style="color:var(--text2);font-size:.875rem;margin-bottom:24px;line-height:1.6"></p>
+    <div id="modal-actions" style="display:flex;flex-direction:column;gap:10px"></div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div id="confirm-modal" style="display:none;position:fixed;inset:0;background:#000c;backdrop-filter:blur(8px);z-index:200;align-items:center;justify-content:center">
+  <div style="background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:32px 28px;max-width:340px;width:90%;text-align:center">
+    <div style="font-size:2rem;margin-bottom:12px">&#9888;&#65039;</div>
+    <h3 id="confirm-title" class="display" style="font-size:1.2rem;margin-bottom:8px"></h3>
+    <p id="confirm-body" style="color:var(--text2);font-size:.85rem;margin-bottom:20px;line-height:1.5"></p>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-ghost" style="flex:1" onclick="closeConfirm()">Cancel</button>
+      <button class="btn btn-red" style="flex:1" id="confirm-ok-btn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================
+   KNIGHTFALL CHESS  -  Full Application
+   New in this version:
+   - Tournament rooms open in a new tab via URL params
+   - Role selection screen (White / Black / Spectator)
+   - Board flip button (flips orientation at any time)
+   - Role-locked moves (each player only moves their color)
+===================================================== */
+
+/* ─── SCREEN NAVIGATION ─────────────────────────── */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function switchTab(name){
+  document.querySelectorAll('.t-tab').forEach((t,i)=>t.classList.toggle('active',i===(name==='fixtures'?0:1)));
+  ['tab-fixtures','tab-leaderboard'].forEach(id=>document.getElementById(id).classList.toggle('active',id==='tab-'+name));
+}
+function showModal(icon,title,body,actions){
+  document.getElementById('modal-icon').textContent=icon;
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-body').innerHTML=body;
+  const ac=document.getElementById('modal-actions');ac.innerHTML='';
+  actions.forEach(a=>{const b=document.createElement('button');b.className='btn '+(a.cls||'btn-ghost');b.textContent=a.label;b.onclick=a.fn;ac.appendChild(b);});
+  document.getElementById('modal').style.display='flex';
+}
+function closeModal(){document.getElementById('modal').style.display='none';}
+function showConfirm(title,body,onOk){
+  document.getElementById('confirm-title').textContent=title;
+  document.getElementById('confirm-body').textContent=body;
+  document.getElementById('confirm-ok-btn').onclick=()=>{closeConfirm();onOk();};
+  document.getElementById('confirm-modal').style.display='flex';
+}
+function closeConfirm(){document.getElementById('confirm-modal').style.display='none';}
+
+/* ─── PIECE DRAWING  (Glass Theme v2) ────────────────────────────────────────
+   Rendering layers per piece (bottom → top):
+   0. Ambient-occlusion ellipse   — grounded shadow pool under the piece
+   1. Body fill (clipped path)    — 3-stop radial gradient: bright core, mid glass, dark edge
+   2. Outer Fresnel rim           — wide semi-transparent stroke (edge glow)
+   3. Inner rim highlight         — thin bright stroke just inside the edge
+   4. Frosted inner face          — small central radial overlay (depth / thickness)
+   5. Primary specular            — sharp upper-left ellipse (direct light source)
+   6. Caustic patch               — soft lower-right blob (light refracted through glass)
+   7. Detail strokes              — fine lines for piece identity (cross, band, mane…)
+
+   White glass : icy crystal — blue-white, high transparency, brilliant highlights
+   Black glass : smoked obsidian — deep navy/indigo, violet subsurface, blue caustics
+──────────────────────────────────────────────────────────────────────────── */
+
+/* ── Color palettes ─────────────────────────────────────────────────────── */
+function glassColors(w) {
+  if (w) return {
+    core:    'rgba(245,252,255,0.96)',   // 0-stop: bright icy core
+    mid:     'rgba(180,225,250,0.60)',   // mid gradient
+    edge:    'rgba(100,175,220,0.28)',   // outer edge (nearly clear)
+    rimOuter:'rgba(200,235,255,0.45)',   // wide outer Fresnel rim
+    rimInner:'rgba(255,255,255,0.92)',   // sharp inner highlight line
+    frost:   'rgba(230,245,255,0.22)',   // frosted face overlay
+    shine:   'rgba(255,255,255,0.98)',   // primary specular
+    caustic: 'rgba(160,220,255,0.30)',   // caustic light patch
+    ao:      'rgba(30, 60,120,0.28)',    // ambient-occlusion shadow pool
+    detail:  'rgba(80, 155,220,0.90)',   // band / cross detail lines
+    eye:     'rgba(20,  80,200,1.00)',   // knight eye (iris)
+    nostril: 'rgba(60, 130,200,0.80)',   // knight nostril
+  };
+  return {
+    core:    'rgba(30, 25, 90,0.97)',    // deep indigo core
+    mid:     'rgba(55, 40,130,0.80)',    // violet mid
+    edge:    'rgba(80, 60,160,0.35)',    // dark edge
+    rimOuter:'rgba(100,110,255,0.40)',   // blue-violet outer rim
+    rimInner:'rgba(160,175,255,0.85)',   // bright inner rim
+    frost:   'rgba(100,115,200,0.18)',   // frosted face
+    shine:   'rgba(190,205,255,0.95)',   // primary specular
+    caustic: 'rgba(120,140,255,0.28)',   // blue caustic
+    ao:      'rgba(5,   5, 25,0.45)',    // deep shadow pool
+    detail:  'rgba(140,160,255,0.90)',   // band / cross lines
+    eye:     'rgba(180,205,255,1.00)',   // knight eye (glowing)
+    nostril: 'rgba(110,140,240,0.85)',   // knight nostril
+  };
+}
+
+/* ── Core rendering helpers ─────────────────────────────────────────────── */
+
+/* 0. Ambient-occlusion pool beneath the piece */
+function glassAO(ctx, cx, bottomY, rx, ry, g) {
+  const ao = ctx.createRadialGradient(cx, bottomY, 0, cx, bottomY, rx);
+  ao.addColorStop(0,   g.ao);
+  ao.addColorStop(0.6, g.ao.replace(/[\d.]+\)$/, '0.10)'));
+  ao.addColorStop(1,   'rgba(0,0,0,0)');
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, bottomY, rx, ry, 0, 0, Math.PI*2);
+  ctx.fillStyle = ao;
+  ctx.fill();
+  ctx.restore();
+}
+
+/* 1. Fill current path with 3-stop glass body gradient */
+function glassFill(ctx, cx, cy, r, g) {
+  const gx = cx - r*0.28, gy = cy - r*0.32;
+  const grad = ctx.createRadialGradient(gx, gy, r*0.04, cx, cy, r*1.15);
+  grad.addColorStop(0,    g.core);
+  grad.addColorStop(0.45, g.mid);
+  grad.addColorStop(1,    g.edge);
+  ctx.fillStyle = grad;
+  ctx.fill();
+}
+
+/* 2. Outer Fresnel rim — wide, semi-transparent */
+function glassRimOuter(ctx, g, sw) {
+  ctx.strokeStyle = g.rimOuter;
+  ctx.lineWidth   = sw * 2.2;
+  ctx.stroke();
+}
+
+/* 3. Inner rim — thin bright line */
+function glassRimInner(ctx, g, sw) {
+  ctx.strokeStyle = g.rimInner;
+  ctx.lineWidth   = sw * 0.7;
+  ctx.stroke();
+}
+
+/* Combined rim helper: draw both rims, re-using the last path */
+function glassRim(ctx, g, sw) {
+  glassRimOuter(ctx, g, sw);
+  glassRimInner(ctx, g, sw);
+}
+
+/* 4. Frosted inner face — small central radial */
+function glassFrost(ctx, cx, cy, r, g) {
+  const frost = ctx.createRadialGradient(cx, cy, 0, cx, cy, r*0.65);
+  frost.addColorStop(0,   g.frost);
+  frost.addColorStop(1,   'rgba(255,255,255,0)');
+  ctx.fillStyle = frost;
+  ctx.fill();
+}
+
+/* 5. Primary specular highlight — sharp upper-left ellipse */
+function glassShine(ctx, bx, by, bw, bh, g) {
+  const sx = bx + bw*0.20, sy = by + bh*0.14;
+  const rw = bw*0.20,      rh = bh*0.11;
+  const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(rw,rh));
+  grad.addColorStop(0,   g.shine);
+  grad.addColorStop(0.5, g.shine.replace(/[\d.]+\)$/, '0.50)'));
+  grad.addColorStop(1,   'rgba(255,255,255,0)');
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rw, rh, -0.4, 0, Math.PI*2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+}
+
+/* 6. Caustic patch — softer, lower-right */
+function glassCaustic(ctx, bx, by, bw, bh, g) {
+  const cx = bx + bw*0.68, cy = by + bh*0.72;
+  const r  = Math.min(bw, bh) * 0.22;
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+  grad.addColorStop(0,   g.caustic);
+  grad.addColorStop(1,   'rgba(255,255,255,0)');
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, r*1.5, r*0.8, 0.3, 0, Math.PI*2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+}
+
+/* Full-piece glass render for a closed path already defined:
+   Call this AFTER ctx.beginPath() + shape, BEFORE ctx.stroke() */
+function glassBody(ctx, cx, cy, r, bx, by, bw, bh, g, sw) {
+  glassFill(ctx, cx, cy, r, g);
+  glassRimOuter(ctx, g, sw);
+  glassFrost(ctx, cx, cy, r, g);
+  glassRimInner(ctx, g, sw);   // re-stroke with thin inner rim
+  glassShine(ctx, bx, by, bw, bh, g);
+  glassCaustic(ctx, bx, by, bw, bh, g);
+}
+
+/* Convenience: glass-filled circle */
+function glassDC(ctx, cx, cy, r, g, sw) {
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI*2);
+  glassBody(ctx, cx, cy, r, cx-r, cy-r, r*2, r*2, g, sw);
+}
+
+/* Convenience: glass-filled rounded rect */
+function glassRR(ctx, x, y, w, h, rad, g, sw) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, rad);
+  glassBody(ctx, x+w/2, y+h/2, Math.max(w,h)/2, x, y, w, h, g, sw);
+}
+
+/* ── Drop shadow (canvas shadow state, cleared after each element) ───────── */
+function glassShadow(ctx, blur, ox, oy, col) {
+  ctx.shadowColor   = col;
+  ctx.shadowBlur    = blur;
+  ctx.shadowOffsetX = ox;
+  ctx.shadowOffsetY = oy;
+}
+function clearShadow(ctx) {
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = ctx.shadowOffsetX = ctx.shadowOffsetY = 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PIECE DEFINITIONS
+═══════════════════════════════════════════════════════════════════════════ */
+const PIECES = {
+
+  /* ╔══════════ PAWN ══════════╗ */
+  P(ctx, x, y, s, w) {
+    const g = glassColors(w), sw = s*0.038;
+    ctx.save();
+
+    // AO pool
+    glassAO(ctx, x+s*.5, y+s*.9, s*.32, s*.05, g);
+
+    // Base platform
+    glassShadow(ctx, s*.08, s*.02, s*.04, g.ao);
+    glassRR(ctx, x+s*.19, y+s*.80, s*.62, s*.11, s*.055, g, sw);
+    clearShadow(ctx);
+
+    // Waist trapezoid (body)
+    ctx.beginPath();
+    ctx.moveTo(x+s*.31, y+s*.54); ctx.lineTo(x+s*.69, y+s*.54);
+    ctx.lineTo(x+s*.74, y+s*.80); ctx.lineTo(x+s*.26, y+s*.80);
+    ctx.closePath();
+    glassBody(ctx, x+s*.50, y+s*.67, s*.24, x+s*.26, y+s*.54, s*.48, s*.26, g, sw);
+
+    // Neck
+    ctx.beginPath();
+    ctx.moveTo(x+s*.39, y+s*.41);
+    ctx.bezierCurveTo(x+s*.37, y+s*.33, x+s*.63, y+s*.33, x+s*.61, y+s*.41);
+    ctx.lineTo(x+s*.66, y+s*.54); ctx.lineTo(x+s*.34, y+s*.54);
+    ctx.closePath();
+    glassBody(ctx, x+s*.50, y+s*.47, s*.14, x+s*.34, y+s*.33, s*.32, s*.21, g, sw);
+
+    // Head ball
+    clearShadow(ctx);
+    glassDC(ctx, x+s*.50, y+s*.295, s*.165, g, sw);
+
+    ctx.restore();
+  },
+
+  /* ╔══════════ ROOK ══════════╗ */
+  R(ctx, x, y, s, w) {
+    const g = glassColors(w), sw = s*0.038;
+    ctx.save();
+
+    glassAO(ctx, x+s*.5, y+s*.91, s*.36, s*.055, g);
+
+    // Base
+    glassShadow(ctx, s*.08, s*.02, s*.04, g.ao);
+    glassRR(ctx, x+s*.14, y+s*.80, s*.72, s*.11, s*.055, g, sw);
+    clearShadow(ctx);
+
+    // Tower body
+    glassRR(ctx, x+s*.21, y+s*.30, s*.58, s*.52, s*.04, g, sw);
+
+    // Three merlons
+    [[s*.19,s*.10],[s*.41,s*.10],[s*.63,s*.10]].forEach(([mx,my]) => {
+      glassRR(ctx, x+mx, y+my, s*.18, s*.22, s*.04, g, sw);
+    });
+
+    // Merlon connector bar
+    glassRR(ctx, x+s*.19, y+s*.28, s*.62, s*.055, s*.02, g, sw);
+
+    // Window slot (engraved look — dark ellipse)
+    ctx.beginPath();
+    ctx.ellipse(x+s*.50, y+s*.52, s*.14, s*.10, 0, 0, Math.PI*2);
+    ctx.fillStyle = g.ao.replace(/[\d.]+\)$/, '0.35)');
+    ctx.fill();
+    // Window ring
+    ctx.strokeStyle = g.rimInner; ctx.lineWidth = sw*0.6; ctx.stroke();
+
+    // Horizontal shelf line
+    ctx.beginPath();
+    ctx.moveTo(x+s*.25, y+s*.56); ctx.lineTo(x+s*.75, y+s*.56);
+    ctx.strokeStyle = g.detail; ctx.lineWidth = s*.04; ctx.lineCap='round'; ctx.stroke();
+
+    ctx.restore();
+  },
+
+  /* ╔══════════ KNIGHT ════════╗ */
+  N(ctx, x, y, s, w) {
+    const g = glassColors(w), sw = s*0.038;
+    ctx.save();
+
+    glassAO(ctx, x+s*.5, y+s*.91, s*.36, s*.055, g);
+
+    // Base
+    glassShadow(ctx, s*.08, s*.02, s*.04, g.ao);
+    glassRR(ctx, x+s*.14, y+s*.80, s*.72, s*.11, s*.055, g, sw);
+    clearShadow(ctx);
+
+    // Neck block
+    glassRR(ctx, x+s*.29, y+s*.59, s*.38, s*.23, s*.05, g, sw);
+
+    // Head — refined horse profile
+    ctx.beginPath();
+    ctx.moveTo(x+s*.34, y+s*.60);
+    // jaw
+    ctx.bezierCurveTo(x+s*.26, y+s*.50, x+s*.18, y+s*.38, x+s*.22, y+s*.21);
+    // forehead top
+    ctx.bezierCurveTo(x+s*.24, y+s*.10, x+s*.40, y+s*.06, x+s*.57, y+s*.09);
+    // poll (top of head)
+    ctx.bezierCurveTo(x+s*.74, y+s*.11, x+s*.78, y+s*.22, x+s*.74, y+s*.31);
+    // cheek
+    ctx.bezierCurveTo(x+s*.80, y+s*.34, x+s*.82, y+s*.43, x+s*.74, y+s*.47);
+    // muzzle back
+    ctx.bezierCurveTo(x+s*.67, y+s*.51, x+s*.63, y+s*.57, x+s*.65, y+s*.60);
+    ctx.lineTo(x+s*.34, y+s*.60);
+    ctx.closePath();
+    glassBody(ctx, x+s*.50, y+s*.34, s*.30, x+s*.18, y+s*.06, s*.64, s*.54, g, sw);
+
+    clearShadow(ctx);
+
+    // Ear
+    ctx.beginPath();
+    ctx.moveTo(x+s*.54, y+s*.09);
+    ctx.lineTo(x+s*.60, y+s*.02);
+    ctx.lineTo(x+s*.66, y+s*.09);
+    ctx.closePath();
+    glassFill(ctx, x+s*.60, y+s*.06, s*.07, g);
+    glassRim(ctx, g, sw*0.8);
+
+    // Eye socket (dark hollow)
+    ctx.beginPath();
+    ctx.ellipse(x+s*.56, y+s*.19, s*.055, s*.042, -0.3, 0, Math.PI*2);
+    ctx.fillStyle = g.ao.replace(/[\d.]+\)$/, '0.50)');
+    ctx.fill();
+    // Iris
+    ctx.beginPath();
+    ctx.arc(x+s*.56, y+s*.19, s*.028, 0, Math.PI*2);
+    ctx.fillStyle = g.eye; ctx.fill();
+    // Pupil
+    ctx.beginPath();
+    ctx.arc(x+s*.56, y+s*.18, s*.012, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fill();
+    // Eye catch light
+    ctx.beginPath();
+    ctx.arc(x+s*.54, y+s*.17, s*.006, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
+
+    // Nostril
+    ctx.beginPath();
+    ctx.ellipse(x+s*.30, y+s*.32, s*.030, s*.020, -0.5, 0, Math.PI*2);
+    ctx.fillStyle = g.nostril; ctx.fill();
+
+    // Mane strands (3 bezier strokes)
+    [[s*.56,s*.09,s*.62,s*.19,s*.66,s*.30,s*.70,s*.42],
+     [s*.52,s*.09,s*.57,s*.20,s*.60,s*.31,s*.63,s*.43],
+     [s*.48,s*.10,s*.52,s*.21,s*.54,s*.32,s*.56,s*.44]].forEach(([x0,y0,x1,y1,x2,y2,x3,y3])=>{
+      ctx.beginPath();
+      ctx.moveTo(x+x0,y+y0);
+      ctx.bezierCurveTo(x+x1,y+y1,x+x2,y+y2,x+x3,y+y3);
+      ctx.strokeStyle=g.rimInner; ctx.lineWidth=s*.028; ctx.lineCap='round'; ctx.stroke();
+    });
+
+    // Bridle line
+    ctx.beginPath();
+    ctx.moveTo(x+s*.26, y+s*.38);
+    ctx.bezierCurveTo(x+s*.36, y+s*.34, x+s*.46, y+s*.36, x+s*.50, y+s*.42);
+    ctx.strokeStyle = g.detail; ctx.lineWidth = s*.022; ctx.lineCap='round'; ctx.stroke();
+
+    ctx.restore();
+  },
+
+  /* ╔══════════ BISHOP ════════╗ */
+  B(ctx, x, y, s, w) {
+    const g = glassColors(w), sw = s*0.038;
+    ctx.save();
+
+    glassAO(ctx, x+s*.5, y+s*.91, s*.34, s*.052, g);
+
+    // Base
+    glassShadow(ctx, s*.08, s*.02, s*.04, g.ao);
+    glassRR(ctx, x+s*.17, y+s*.80, s*.66, s*.11, s*.055, g, sw);
+    clearShadow(ctx);
+
+    // Collar disk
+    ctx.beginPath();
+    ctx.ellipse(x+s*.50, y+s*.73, s*.27, s*.075, 0, 0, Math.PI*2);
+    glassBody(ctx, x+s*.50, y+s*.73, s*.27, x+s*.23, y+s*.655, s*.54, s*.15, g, sw);
+
+    // Tapered body — mitred shape
+    ctx.beginPath();
+    ctx.moveTo(x+s*.50, y+s*.155);
+    ctx.bezierCurveTo(x+s*.24, y+s*.28, x+s*.20, y+s*.56, x+s*.27, y+s*.67);
+    ctx.bezierCurveTo(x+s*.33, y+s*.74, x+s*.67, y+s*.74, x+s*.73, y+s*.67);
+    ctx.bezierCurveTo(x+s*.80, y+s*.56, x+s*.76, y+s*.28, x+s*.50, y+s*.155);
+    ctx.closePath();
+    glassBody(ctx, x+s*.50, y+s*.44, s*.30, x+s*.20, y+s*.155, s*.60, s*.585, g, sw);
+
+    // Band (equator line)
+    ctx.beginPath();
+    ctx.moveTo(x+s*.29, y+s*.52);
+    ctx.bezierCurveTo(x+s*.37, y+s*.495, x+s*.63, y+s*.495, x+s*.71, y+s*.52);
+    ctx.strokeStyle = g.detail; ctx.lineWidth = s*.048; ctx.lineCap='round'; ctx.stroke();
+
+    // Finial ball
+    glassDC(ctx, x+s*.50, y+s*.135, s*.105, g, sw);
+    // Pin
+    glassDC(ctx, x+s*.50, y+s*.058, s*.050, g, sw);
+
+    ctx.restore();
+  },
+
+  /* ╔══════════ QUEEN ═════════╗ */
+  Q(ctx, x, y, s, w) {
+    const g = glassColors(w), sw = s*0.038;
+    ctx.save();
+
+    glassAO(ctx, x+s*.5, y+s*.91, s*.38, s*.058, g);
+
+    // Base
+    glassShadow(ctx, s*.08, s*.02, s*.04, g.ao);
+    glassRR(ctx, x+s*.13, y+s*.80, s*.74, s*.11, s*.055, g, sw);
+    clearShadow(ctx);
+
+    // Base disk
+    ctx.beginPath();
+    ctx.ellipse(x+s*.50, y+s*.74, s*.31, s*.082, 0, 0, Math.PI*2);
+    glassBody(ctx, x+s*.50, y+s*.74, s*.31, x+s*.19, y+s*.658, s*.62, s*.164, g, sw);
+
+    // Skirt / body
+    ctx.beginPath();
+    ctx.moveTo(x+s*.25, y+s*.68);
+    ctx.bezierCurveTo(x+s*.21, y+s*.50, x+s*.25, y+s*.33, x+s*.37, y+s*.27);
+    ctx.bezierCurveTo(x+s*.43, y+s*.245, x+s*.57, y+s*.245, x+s*.63, y+s*.27);
+    ctx.bezierCurveTo(x+s*.75, y+s*.33, x+s*.79, y+s*.50, x+s*.75, y+s*.68);
+    ctx.closePath();
+    glassBody(ctx, x+s*.50, y+s*.46, s*.30, x+s*.21, y+s*.245, s*.58, s*.435, g, sw);
+
+    // Collar ring
+    ctx.beginPath();
+    ctx.roundRect(x+s*.23, y+s*.50, s*.54, s*.125, s*.04);
+    glassBody(ctx, x+s*.50, y+s*.5625, s*.27, x+s*.23, y+s*.50, s*.54, s*.125, g, sw);
+
+    // Five crown orbs — centre, two inner, two outer
+    const orbs = [
+      [s*.50,s*.250,s*.082],  // centre (tallest)
+      [s*.29,s*.340,s*.072],  // inner left
+      [s*.71,s*.340,s*.072],  // inner right
+      [s*.155,s*.185,s*.065], // outer left
+      [s*.845,s*.185,s*.065], // outer right
+    ];
+    orbs.forEach(([ox,oy,or]) => glassDC(ctx, x+ox, y+oy, or, g, sw));
+
+    // Crown stems connecting orbs to collar
+    orbs.forEach(([ox,oy,or]) => {
+      ctx.beginPath();
+      ctx.moveTo(x+ox, y+oy+or*0.8);
+      ctx.lineTo(x+ox, y+s*.50);
+      ctx.strokeStyle=g.rimInner; ctx.lineWidth=s*.022; ctx.lineCap='round'; ctx.stroke();
+    });
+
+    // Waist accent
+    ctx.beginPath();
+    ctx.moveTo(x+s*.25, y+s*.625); ctx.lineTo(x+s*.75, y+s*.625);
+    ctx.strokeStyle=g.detail; ctx.lineWidth=s*.042; ctx.lineCap='round'; ctx.stroke();
+
+    ctx.restore();
+  },
+
+  /* ╔══════════ KING ══════════╗ */
+  K(ctx, x, y, s, w) {
+    const g = glassColors(w), sw = s*0.038;
+    ctx.save();
+
+    glassAO(ctx, x+s*.5, y+s*.91, s*.38, s*.058, g);
+
+    // Base
+    glassShadow(ctx, s*.08, s*.02, s*.04, g.ao);
+    glassRR(ctx, x+s*.13, y+s*.80, s*.74, s*.11, s*.055, g, sw);
+    clearShadow(ctx);
+
+    // Base disk
+    ctx.beginPath();
+    ctx.ellipse(x+s*.50, y+s*.74, s*.31, s*.082, 0, 0, Math.PI*2);
+    glassBody(ctx, x+s*.50, y+s*.74, s*.31, x+s*.19, y+s*.658, s*.62, s*.164, g, sw);
+
+    // Body — slightly wider than queen, more regal barrel shape
+    ctx.beginPath();
+    ctx.moveTo(x+s*.25, y+s*.68);
+    ctx.bezierCurveTo(x+s*.19, y+s*.50, x+s*.23, y+s*.34, x+s*.37, y+s*.28);
+    ctx.bezierCurveTo(x+s*.43, y+s*.255, x+s*.57, y+s*.255, x+s*.63, y+s*.28);
+    ctx.bezierCurveTo(x+s*.77, y+s*.34, x+s*.81, y+s*.50, x+s*.75, y+s*.68);
+    ctx.closePath();
+    glassBody(ctx, x+s*.50, y+s*.46, s*.31, x+s*.19, y+s*.255, s*.62, s*.425, g, sw);
+
+    // Collar band
+    ctx.beginPath();
+    ctx.roundRect(x+s*.23, y+s*.505, s*.54, s*.125, s*.04);
+    glassBody(ctx, x+s*.50, y+s*.5675, s*.27, x+s*.23, y+s*.505, s*.54, s*.125, g, sw);
+
+    // Crown band just above collar
+    ctx.beginPath();
+    ctx.roundRect(x+s*.26, y+s*.390, s*.48, s*.08, s*.03);
+    glassBody(ctx, x+s*.50, y+s*.430, s*.24, x+s*.26, y+s*.390, s*.48, s*.08, g, sw);
+
+    // Waist accent line
+    ctx.beginPath();
+    ctx.moveTo(x+s*.25, y+s*.630); ctx.lineTo(x+s*.75, y+s*.630);
+    ctx.strokeStyle=g.detail; ctx.lineWidth=s*.042; ctx.lineCap='round'; ctx.stroke();
+
+    // Cross — vertical bar
+    ctx.beginPath();
+    ctx.roundRect(x+s*.455, y+s*.060, s*.090, s*.320, s*.045);
+    glassBody(ctx, x+s*.50, y+s*.220, s*.16, x+s*.455, y+s*.060, s*.090, s*.320, g, sw*0.9);
+
+    // Cross — horizontal bar
+    ctx.beginPath();
+    ctx.roundRect(x+s*.325, y+s*.135, s*.350, s*.090, s*.045);
+    glassBody(ctx, x+s*.50, y+s*.180, s*.175, x+s*.325, y+s*.135, s*.350, s*.090, g, sw*0.9);
+
+    // Extra shine on cross centre
+    glassShine(ctx, x+s*.325, y+s*.060, s*.350, s*.320, g);
+
+    ctx.restore();
+  },
+};
+
+/* ─── BOARD STATE ────────────────────────────────── */
+let SZ=0,SQ=0;
+let boardFlipped=false;     // false=white at bottom, true=black at bottom
+let myRole='spectator';     // 'white' | 'black' | 'spectator'
+
+const mainC=document.getElementById('chess-canvas');
+const dragC=document.getElementById('drag-canvas');
+const mCtx=mainC.getContext('2d');
+const dCtx=dragC.getContext('2d');
+const wrap=document.getElementById('board-wrap');
+
+
+/* ─── TIME CONTROLS ─────────────────────────────── */
+const TIME_CONTROLS=[
+  {label:'1 min',   name:'Bullet',    base:60,   inc:0},
+  {label:'2+1',     name:'Bullet',    base:120,  inc:1},
+  {label:'3 min',   name:'Blitz',     base:180,  inc:0},
+  {label:'3+2',     name:'Blitz',     base:180,  inc:2},
+  {label:'5 min',   name:'Blitz',     base:300,  inc:0},
+  {label:'5+3',     name:'Blitz',     base:300,  inc:3},
+  {label:'10 min',  name:'Rapid',     base:600,  inc:0},
+  {label:'15+10',   name:'Rapid',     base:900,  inc:10},
+  {label:'30 min',  name:'Classical', base:1800, inc:0},
+  {label:'60 min',  name:'Classical', base:3600, inc:0},
+  {label:'90+30',   name:'Classical', base:5400, inc:30},
+  {label:'Untimed', name:'No Clock',  base:null, inc:0},
+];
+let selectedTC=TIME_CONTROLS[6]; // default 10 min
+
+function buildTCGrid(gridId){
+  const el=document.getElementById(gridId);
+  if(!el)return;
+  el.innerHTML=TIME_CONTROLS.map((tc,i)=>
+    '<div class="tc-btn'+(tc===selectedTC?' selected':'')+'" onclick="selectTC('+i+',\''+gridId+'\')">'+
+    '<div class="tc-name">'+tc.label+'</div>'+
+    '<div class="tc-sub">'+tc.name+(tc.inc?'  +'+tc.inc+'s inc':'')+'</div></div>'
+  ).join('');
+}
+function selectTC(i,gridId){
+  selectedTC=TIME_CONTROLS[i];
+  ['duel-tc-grid','tourn-tc-grid'].forEach(id=>{
+    const g=document.getElementById(id);
+    if(g) g.querySelectorAll('.tc-btn').forEach((el,j)=>el.classList.toggle('selected',j===i));
+  });
+}
+
+/* ─── CLOCK ENGINE ───────────────────────────────── */
+let clockWhite=null, clockBlack=null, clockInc=0;
+let clockInterval=null, clockActive=false;
+
+function initClocks(){
+  stopClocks();
+  clockActive=false;
+  if(!selectedTC||selectedTC.base===null){
+    clockWhite=clockBlack=null;
+    setTimerDisplay('timer-top','--',false,false);
+    setTimerDisplay('timer-bottom','--',false,false);
+    return;
+  }
+  clockWhite=selectedTC.base;
+  clockBlack=selectedTC.base;
+  clockInc=selectedTC.inc||0;
+  renderClocks();
+}
+function startClocks(){
+  if(clockWhite===null||clockInterval)return;
+  clockActive=true;
+  clockInterval=setInterval(tickClock,1000);
+  renderClocks();
+}
+function stopClocks(){
+  if(clockInterval){clearInterval(clockInterval);clockInterval=null;}
+}
+function tickClock(){
+  if(!game||game.game_over()){stopClocks();return;}
+  if(game.turn()==='w') clockWhite=Math.max(0,clockWhite-1);
+  else                   clockBlack=Math.max(0,clockBlack-1);
+  renderClocks();
+  if(clockWhite===0){stopClocks();handleTimeout('white');}
+  else if(clockBlack===0){stopClocks();handleTimeout('black');}
+}
+function addIncrement(color){
+  if(clockWhite===null||clockInc===0)return;
+  if(color==='w') clockWhite+=clockInc;
+  else             clockBlack+=clockInc;
+}
+function fmtTime(s){
+  if(s===null)return'--';
+  const m=Math.floor(s/60),sec=s%60;
+  return m+':'+(sec<10?'0':'')+sec;
+}
+function setTimerDisplay(id,txt,active,low){
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.textContent=txt;
+  el.className='player-timer'+(active?' active':'')+(low?' low':'');
+}
+function renderClocks(){
+  if(!game)return;
+  const topIsBlack=!boardFlipped;
+  const topSecs  =topIsBlack?clockBlack:clockWhite;
+  const botSecs  =topIsBlack?clockWhite:clockBlack;
+  const turnW=game.turn()==='w';
+  const topTurn=topIsBlack?!turnW:turnW;
+  setTimerDisplay('timer-top',   fmtTime(topSecs), clockActive&&topTurn,  topSecs!==null&&topSecs<=30);
+  setTimerDisplay('timer-bottom',fmtTime(botSecs), clockActive&&!topTurn, botSecs!==null&&botSecs<=30);
+}
+function handleTimeout(loser){
+  const winner=loser==='white'?'black':'white';
+  const winnerName=document.getElementById('name-'+winner).textContent;
+  const actions=buildResultActions(winner);
+  showModal('\u23F0','Time Out!','<strong>'+winnerName+'</strong> wins on time.',actions);
+}
+
+/* ─── DRAW OFFER ─────────────────────────────────── */
+let drawOfferedBy=null;
+let drawPollInterval=null;
+
+function offerDraw(){
+  if(!game||game.game_over())return;
+  if(myRole==='spectator')return;
+  const offerer=myRole==='both'?(game.turn()==='w'?'white':'black'):myRole;
+  if(drawOfferedBy===offerer){
+    drawOfferedBy=null;hidDrawBanner();
+    document.getElementById('btn-draw').textContent='\u00BD Draw';
+    if(roomParams)localStorage.removeItem('kf_draw_'+roomParams.fixtureId);
+    return;
+  }
+  drawOfferedBy=offerer;
+  document.getElementById('btn-draw').textContent='Cancel Offer';
+  if(myRole==='both'){
+    const oppName=offerer==='white'?
+      document.getElementById('name-white').textContent:
+      document.getElementById('name-black').textContent;
+    showDrawBanner(oppName);
+  } else if(roomParams){
+    localStorage.setItem('kf_draw_'+roomParams.fixtureId,offerer);
+    startDrawPoll();
+  }
+}
+function showDrawBanner(offererName){
+  document.getElementById('draw-banner-msg').textContent=offererName+' offers a draw.';
+  document.getElementById('draw-banner').classList.add('show');
+}
+function hidDrawBanner(){
+  document.getElementById('draw-banner').classList.remove('show');
+}
+function respondDraw(accept){
+  hidDrawBanner();drawOfferedBy=null;
+  document.getElementById('btn-draw').textContent='\u00BD Draw';
+  if(roomParams)localStorage.removeItem('kf_draw_'+roomParams.fixtureId);
+  stopDrawPoll();
+  if(accept){stopClocks();triggerDrawResult();}
+}
+function triggerDrawResult(){
+  const actions=buildResultActions('draw');
+  showModal('\u{1F91D}','Draw Agreed','Both players agreed to a draw.',actions);
+}
+function buildResultActions(result){
+  // Record result
+  if(roomParams){
+    if(window.opener&&!window.opener.closed)
+      window.opener.postMessage({type:'match_result',fixtureId:roomParams.fixtureId,result},window.location.origin);
+  } else if(currentMatch&&tournament){
+    recordMatchResult(result,currentMatch.fixtureId);
+  }
+  const actions=[];
+  actions.push({label:'\u{1F4CA} Analyse Game', cls:'btn-cyan', fn:()=>{ openReview(); }});
+  actions.push({label:'OK \u2014 Stay on Board', cls:'btn-outline', fn:()=>{
+    closeModal();
+    allMoves=game.history({verbose:true});
+    reviewIdx=-1;
+    updateReviewBar();
+    updateNavButtons(allMoves.length,allMoves.length);
+    refreshMoveList(game.history(),game.history().length-1);
+  }});
+  actions.push({label:'Play Again', cls:'btn-ghost', fn:()=>{closeModal();resetCurrentGame();}});
+  if(roomParams){
+    actions.push({label:'Close Room', cls:'btn-ghost', fn:()=>{window.close();}});
+  } else if(tournament){
+    actions.push({label:'Tournament Hub', cls:'btn-ghost', fn:()=>{closeModal();showScreen('screen-tournament-hub');renderTournamentHub();}});
+  } else {
+    actions.push({label:'Home', cls:'btn-ghost', fn:()=>{closeModal();showScreen('screen-home');}});
+  }
+  return actions;
+}
+function startDrawPoll(){
+  if(drawPollInterval)return;
+  drawPollInterval=setInterval(()=>{
+    if(!roomParams)return;
+    const offerer=localStorage.getItem('kf_draw_'+roomParams.fixtureId);
+    if(!offerer)return;
+    if(offerer!==myRole&&!document.getElementById('draw-banner').classList.contains('show')){
+      const nm=offerer==='white'?document.getElementById('name-white').textContent:document.getElementById('name-black').textContent;
+      showDrawBanner(nm);
+    }
+  },1500);
+}
+function stopDrawPoll(){
+  if(drawPollInterval){clearInterval(drawPollInterval);drawPollInterval=null;}
+}
+
+function resizeBoard(){
+  const hdr = document.querySelector('.game-hdr');
+  const specBar = document.getElementById('spectator-bar');
+  const headerH = hdr ? hdr.offsetHeight : 56;
+  const specH = (specBar && specBar.style.display!=='none') ? specBar.offsetHeight : 0;
+  // 80px = two cap-rows + gaps
+  const availH = window.innerHeight - headerH - specH - 80;
+  const boardColEl = wrap.parentElement;
+  const availW = boardColEl ? boardColEl.getBoundingClientRect().width - 32 : window.innerWidth - 310;
+  SZ = Math.max(Math.floor(Math.min(availH, availW, 820)), 260);
+  SQ = SZ/8;
+  mainC.width=dragC.width=SZ;mainC.height=dragC.height=SZ;
+  mainC.style.width=dragC.style.width=SZ+'px';mainC.style.height=dragC.style.height=SZ+'px';
+  render();
+}
+
+/* Convert square name <-> col/row accounting for board flip */
+function sq2cr(sq){
+  const col=sq.charCodeAt(0)-97;
+  const row=8-parseInt(sq[1]);
+  if(boardFlipped) return {col:7-col,row:7-row};
+  return {col,row};
+}
+function cr2sq(col,row){
+  if(boardFlipped) return String.fromCharCode(97+(7-col))+(row+1);
+  return String.fromCharCode(97+col)+(8-row);
+}
+function xy2sq(x,y){
+  const col=Math.floor(x/SQ),row=Math.floor(y/SQ);
+  return cr2sq(col,row);
+}
+
+function flipBoard(){
+  boardFlipped=!boardFlipped;
+  updateCapturedLabels();
+  render();
+}
+
+/* ─── RENDERING ──────────────────────────────────── */
+let game=null,selectedSq=null,validMoves=[],lastMove=null,drag=null;
+
+function render(){
+  if(!game)return;
+  mCtx.clearRect(0,0,SZ,SZ);
+  const bd=game.board();
+
+  for(let row=0;row<8;row++){
+    for(let col=0;col<8;col++){
+      // What square does this canvas cell represent?
+      const sq=cr2sq(col,row);
+      const {col:bc,row:br}=sq2cr(sq); // get original board coords for piece lookup
+      const light=(row+col)%2===0;     // visual color based on canvas position
+      const px=col*SQ,py=row*SQ;
+
+      // Base colour
+      mCtx.fillStyle=light?CLR.sqL:CLR.sqD;
+      mCtx.fillRect(px,py,SQ,SQ);
+
+      // Last move tint
+      if(lastMove&&(sq===lastMove.from||sq===lastMove.to)){mCtx.fillStyle=CLR.lastMove;mCtx.fillRect(px,py,SQ,SQ);}
+      // Selection tint
+      if(sq===selectedSq){mCtx.fillStyle=light?CLR.selL:CLR.selD;mCtx.fillRect(px,py,SQ,SQ);}
+
+      // Check highlight
+      if(game.in_check()){
+        const t=game.turn();
+        for(let r2=0;r2<8;r2++)for(let c2=0;c2<8;c2++){
+          const p=bd[r2][c2];
+          if(p&&p.type==='k'&&p.color===t){
+            const ksq=String.fromCharCode(97+c2)+(8-r2);
+            if(ksq===sq){mCtx.fillStyle=CLR.check;mCtx.fillRect(px,py,SQ,SQ);}
+          }
+        }
+      }
+
+      // Valid move dots/rings
+      if(validMoves.find(m=>m.to===sq)){
+        // Use original board coords for piece presence
+        const origRow=boardFlipped?7-row:row;
+        const origCol=boardFlipped?7-col:col;
+        const hasPiece=bd[origRow][origCol];
+        if(hasPiece){
+          mCtx.beginPath();mCtx.arc(px+SQ*.5,py+SQ*.5,SQ*.46,0,Math.PI*2);
+          mCtx.lineWidth=SQ*.1;mCtx.strokeStyle=CLR.ring;mCtx.stroke();
+        } else {
+          mCtx.beginPath();mCtx.arc(px+SQ*.5,py+SQ*.5,SQ*.17,0,Math.PI*2);
+          mCtx.fillStyle=CLR.dot;mCtx.fill();
+        }
+      }
+
+      // Coordinates (always relative to visual orientation)
+      mCtx.font=`600 ${SQ*.13}px Inter,sans-serif`;
+      mCtx.fillStyle=light?CLR.sqD:CLR.sqL;
+      if(col===0){const rankNum=boardFlipped?row+1:8-row;mCtx.textAlign='left';mCtx.fillText(rankNum,px+SQ*.05,py+SQ*.2);}
+      if(row===7){const fileChar=boardFlipped?String.fromCharCode(104-col):String.fromCharCode(97+col);mCtx.textAlign='right';mCtx.fillText(fileChar,px+SQ*.96,py+SQ*.96);}
+      mCtx.textAlign='left';
+
+      // Piece — skip dragging piece
+      if(drag&&sq===drag.fromSq)continue;
+      const origRow2=boardFlipped?7-row:row;
+      const origCol2=boardFlipped?7-col:col;
+      const piece=bd[origRow2][origCol2];
+      if(piece){const fn=PIECES[piece.type.toUpperCase()];if(fn)fn(mCtx,px,py,SQ,piece.color==='w');}
+    }
+  }
+}
+
+function renderDrag(){
+  dCtx.clearRect(0,0,SZ,SZ);
+  if(!drag)return;
+  const fn=PIECES[drag.piece.type.toUpperCase()];
+  if(fn){dCtx.save();dCtx.globalAlpha=.9;fn(dCtx,drag.x-SQ*.5,drag.y-SQ*.5,SQ,drag.piece.color==='w');dCtx.restore();}
+}
+
+/* ─── INPUT HANDLING ─────────────────────────────── */
+function getXY(e){const r=mainC.getBoundingClientRect();if(e.touches)return{x:e.touches[0].clientX-r.left,y:e.touches[0].clientY-r.top};return{x:e.clientX-r.left,y:e.clientY-r.top};}
+function pieceAt(sq){
+  const col=sq.charCodeAt(0)-97;const row=8-parseInt(sq[1]);
+  return game.board()[row][col];
+}
+// Can the current user interact with this piece?
+function canControl(piece){
+  if(myRole==='spectator')return false;
+  if(myRole==='white')return piece&&piece.color==='w'&&game.turn()==='w';
+  if(myRole==='black')return piece&&piece.color==='b'&&game.turn()==='b';
+  return false; // duel mode handled differently
+}
+// In duel mode (myRole==='both'), anyone can move on their turn
+function canMovePiece(piece){
+  if(myRole==='spectator')return false;
+  if(myRole==='both')return piece&&piece.color===game.turn();
+  return canControl(piece);
+}
+
+mainC.addEventListener('mousedown',onPointerDown);
+mainC.addEventListener('touchstart',onPointerDown,{passive:false});
+window.addEventListener('mousemove',onPointerMove);
+window.addEventListener('touchmove',onPointerMove,{passive:false});
+window.addEventListener('mouseup',onPointerUp);
+window.addEventListener('touchend',onPointerUp,{passive:false});
+
+function onPointerDown(e){
+  e.preventDefault();
+  if(!game||game.game_over())return;
+  const {x,y}=getXY(e);
+  const sq=xy2sq(x,y);
+  const piece=pieceAt(sq);
+
+  if(selectedSq){
+    if(validMoves.find(m=>m.to===sq)){doMove(selectedSq,sq);return;}
+    if(piece&&canMovePiece(piece)){selectedSq=sq;validMoves=game.moves({square:sq,verbose:true});drag={piece,fromSq:sq,x,y};render();renderDrag();return;}
+    selectedSq=null;validMoves=[];render();return;
+  }
+  if(!canMovePiece(piece))return;
+  selectedSq=sq;validMoves=game.moves({square:sq,verbose:true});
+  drag={piece,fromSq:sq,x,y};render();renderDrag();
+}
+function onPointerMove(e){if(!drag)return;e.preventDefault();const {x,y}=getXY(e);drag.x=x;drag.y=y;renderDrag();}
+function onPointerUp(e){
+  if(!drag)return;e.preventDefault();
+  const toSq=xy2sq(drag.x,drag.y);
+  const wasSq=drag.fromSq;drag=null;renderDrag();
+  if(toSq!==wasSq&&validMoves.find(m=>m.to===toSq))doMove(wasSq,toSq);
+  else render();
+}
+
+/* ─── MOVE EXECUTION ─────────────────────────────── */
+function doMove(from,to){
+  const mv=game.move({from,to,promotion:'q'});if(!mv)return;
+  // Add increment to the side that just moved (before turn flips)
+  const justMoved=mv.color; // 'w' or 'b'
+  addIncrement(justMoved);
+  lastMove={from,to};selectedSq=null;validMoves=[];
+  // Cancel any pending draw offer on a move
+  if(isReviewing()){reviewIdx=-1;allMoves=[];document.getElementById('review-bar').classList.remove('show');}
+  if(drawOfferedBy){drawOfferedBy=null;hidDrawBanner();document.getElementById('btn-draw').textContent='\u00BD Draw';if(roomParams)localStorage.removeItem('kf_draw_'+roomParams.fixtureId);}
+  if(!clockActive&&game.history().length>=1) startClocks();
+  render();refreshGameUI();
+  if(game.game_over()){stopClocks();setTimeout(handleGameOver,300);}
+}
+function resetCurrentGame(){
+  game.reset();lastMove=null;selectedSq=null;validMoves=[];drag=null;
+  drawOfferedBy=null;hidDrawBanner();stopDrawPoll();
+  document.getElementById('btn-draw').textContent='\u00BD Draw';
+  if(roomParams)localStorage.removeItem('kf_draw_'+roomParams.fixtureId);
+  initClocks();render();refreshGameUI();
+}
+
+/* ─── 1v1 DUEL MODE ─────────────────────────────── */
+function startDuel(){
+  const p1=(document.getElementById('duel-p1').value.trim()||'Player 1');
+  const p2=(document.getElementById('duel-p2').value.trim()||'Player 2');
+  myRole='both';
+  currentMatch=null;
+  boardFlipped=false;
+  launchGame(p1,p2,'1v1 Duel — '+selectedTC.label);
+}
+
+/* ─── TOURNAMENT MODE ────────────────────────────── */
+/*
+ * NEW: Tournament match rooms open in a NEW TAB via URL params.
+ * The URL encodes: mode=room, white, black, round, fixtureId
+ * When the new tab loads it detects the params and shows
+ * the role selection screen instead of the home screen.
+ * Result is posted back to the opener via window.opener.
+ */
+
+let tournament=null;
+let currentMatch=null;
+
+function buildNameFields(){
+  const n=Math.min(8,Math.max(3,parseInt(document.getElementById('player-count').value)||4));
+  document.getElementById('player-count').value=n;
+  const div=document.getElementById('name-fields');div.innerHTML='';
+  for(let i=0;i<n;i++){
+    const row=document.createElement('div');
+    row.innerHTML=`<div class="label" style="margin-bottom:5px">Player ${i+1}</div>
+      <input type="text" class="pname-input" placeholder="Name ${i+1}" maxlength="20" value="Player ${i+1}"/>`;
+    div.appendChild(row);
+  }
+  document.getElementById('start-tournament-btn').disabled=false;
+}
+
+function genRoundRobin(players){
+  const ps=[...players];if(ps.length%2===1)ps.push('BYE');
+  const rounds=[];const half=ps.length/2;
+  for(let r=0;r<ps.length-1;r++){
+    const round=[];
+    for(let i=0;i<half;i++){
+      const a=ps[i],b=ps[ps.length-1-i];
+      if(a!=='BYE'&&b!=='BYE')round.push({white:r%2===0?a:b,black:r%2===0?b:a,round:r+1});
+    }
+    rounds.push(round);ps.splice(1,0,ps.pop());
+  }
+  return rounds;
+}
+
+function startTournament(){
+  const inputs=document.querySelectorAll('.pname-input');
+  const players=[...inputs].map((inp,i)=>(inp.value.trim()||`Player ${i+1}`));
+  const seen={};
+  const unique=players.map(n=>{seen[n]=(seen[n]||0)+1;return seen[n]>1?n+' '+seen[n]:n;});
+  const rounds=genRoundRobin(unique);
+  const fixtures=rounds.flat().map((f,idx)=>({id:idx,white:f.white,black:f.black,round:f.round,status:'pending',result:null,wPts:0,bPts:0}));
+  const scores={};unique.forEach(p=>{scores[p]={pts:0,w:0,d:0,l:0,played:0};});
+  tournament={players:unique,rounds,fixtures,scores,name:'KnightFall Championship',tc:selectedTC};
+  document.getElementById('hub-title').textContent=tournament.name;
+  renderTournamentHub();showScreen('screen-tournament-hub');
+}
+
+/* Open match room in a new browser tab, encoding fixture data in URL hash */
+function openMatchRoom(fixtureId){
+  const f=tournament.fixtures[fixtureId];
+  f.status='live';
+  renderFixtures();
+
+  // Encode all needed data in URL hash as JSON (no server needed)
+  const tc=tournament&&tournament.tc?tournament.tc:selectedTC;
+  const data={mode:'room',fixtureId:f.id,white:f.white,black:f.black,round:f.round,tc:tc};
+  const hash='#room='+encodeURIComponent(JSON.stringify(data));
+  const url=window.location.href.split('#')[0]+hash;
+  const tab=window.open(url,'_blank');
+
+  // Listen for result posted back from the match tab
+  function onMessage(e){
+    if(e.source!==tab)return;
+    const msg=e.data;
+    if(msg&&msg.type==='match_result'&&msg.fixtureId===fixtureId){
+      window.removeEventListener('message',onMessage);
+      recordMatchResult(msg.result,fixtureId);
+      renderTournamentHub();
+    }
+  }
+  window.addEventListener('message',onMessage);
+}
+
+function renderTournamentHub(){updateHubBadge();renderFixtures();renderLeaderboard();}
+function updateHubBadge(){
+  const done=tournament.fixtures.filter(f=>f.status==='done').length;
+  document.getElementById('hub-badge').textContent=`${done}/${tournament.fixtures.length} Played`;
+}
+
+function renderFixtures(){
+  const con=document.getElementById('fixtures-container');
+  const byRound={};tournament.fixtures.forEach(f=>{if(!byRound[f.round])byRound[f.round]=[];byRound[f.round].push(f);});
+  const totalRounds=Math.max(...Object.keys(byRound).map(Number));
+  let html='';
+  for(let r=1;r<=totalRounds;r++){
+    const matches=byRound[r]||[];
+    html+=`<div class="round-hd">Round ${r}</div><div class="fix-grid">`;
+    matches.forEach(f=>{
+      const cls=f.status==='done'?'done':f.status==='live'?'live':'';
+      const wCls=f.result==='white'?'winner':'',bCls=f.result==='black'?'winner':'';
+      const statusBadge=f.status==='done'?`<span class="badge badge-green" style="font-size:.6rem">Done</span>`:f.status==='live'?`<span class="badge badge-cyan" style="font-size:.6rem">Live</span>`:`<span class="badge" style="background:var(--surface2);color:var(--text3);border:1px solid var(--border);font-size:.6rem">Pending</span>`;
+      const scoreHtml=f.status==='done'
+        ?`<div class="fix-match"><span class="fix-player ${wCls}">${f.white}</span><span class="fix-score">${f.result==='white'?'1':f.result==='draw'?'&frac12;':'0'}</span><span style="color:var(--text3);font-size:.75rem">&ndash;</span><span class="fix-score">${f.result==='black'?'1':f.result==='draw'?'&frac12;':'0'}</span><span class="fix-player ${bCls}" style="text-align:right">${f.black}</span></div>`
+        :`<div class="fix-match"><span class="fix-player">${f.white}</span><span style="color:var(--text3);font-size:.75rem;margin:0 4px">vs</span><span class="fix-player" style="text-align:right">${f.black}</span></div>`;
+      const btnHtml=f.status!=='done'
+        ?`<button class="btn btn-cyan btn-sm" style="width:100%;font-size:.8rem" onclick="openMatchRoom(${f.id})">
+            &#9654; ${f.status==='live'?'Rejoin Match Room':'Open Match Room'}
+           </button>`
+        :'';
+      html+=`<div class="fix-card ${cls}" id="fix-${f.id}">
+        <div style="display:flex;align-items:center;justify-content:space-between">${statusBadge}<span class="mono" style="font-size:.68rem;color:var(--text3)">R${f.round}</span></div>
+        ${scoreHtml}${btnHtml}
+      </div>`;
+    });
+    html+='</div>';
+  }
+  con.innerHTML=html;
+}
+
+function renderLeaderboard(){
+  const con=document.getElementById('leaderboard-container');
+  const sorted=tournament.players.map(p=>({name:p,...tournament.scores[p]})).sort((a,b)=>b.pts-a.pts||b.w-a.w||a.name.localeCompare(b.name));
+  const donePct=Math.round(tournament.fixtures.filter(f=>f.status==='done').length/tournament.fixtures.length*100);
+  let html=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px"><h3 class="display" style="font-size:1.1rem">Standings</h3><span class="mono" style="font-size:.75rem;color:var(--text3)">${donePct}% complete</span></div>
+  <div class="lb-wrap"><table class="lb-table"><thead><tr><th>#</th><th>Player</th><th>Pts</th><th>W</th><th>D</th><th>L</th><th>Played</th></tr></thead><tbody>`;
+  sorted.forEach((p,i)=>{
+    const rankCls=i===0?'r1':i===1?'r2':i===2?'r3':'';
+    const medal=i===0?'&#127947;':i===1?'&#129352;':i===2?'&#129353;':'';
+    html+=`<tr><td><span class="lb-rank ${rankCls}">${medal||i+1}</span></td><td style="font-weight:500;color:var(--text)">${p.name}</td><td><span class="lb-pts">${p.pts}</span></td><td class="lb-stat">${p.w}</td><td class="lb-stat">${p.d}</td><td class="lb-stat">${p.l}</td><td class="lb-stat">${p.played}</td></tr>`;
+  });
+  html+='</tbody></table></div>';
+  if(tournament.fixtures.every(f=>f.status==='done')){
+    const c=sorted[0];
+    html+=`<div style="margin-top:20px;background:var(--amber-dim);border:1px solid #ffb30055;border-radius:12px;padding:20px;text-align:center"><div style="font-size:2rem;margin-bottom:8px">&#127942;</div><h3 class="display" style="font-size:1.2rem;color:var(--amber);margin-bottom:4px">Tournament Champion</h3><div style="font-size:1.4rem;font-weight:700;color:var(--text)">${c.name}</div><div class="mono" style="color:var(--text2);font-size:.85rem;margin-top:4px">${c.pts} points &middot; ${c.w}W ${c.d}D ${c.l}L</div></div>`;
+  }
+  con.innerHTML=html;
+}
+
+function confirmExitTournament(){
+  showConfirm('Exit Tournament?','Your tournament progress will be lost.',()=>{tournament=null;currentMatch=null;showScreen('screen-home');});
+}
+
+/* ─── ROLE SELECTION (new tab) ───────────────────── */
+/*
+ * Role claiming uses localStorage keyed by fixture ID so that
+ * all tabs on the same device share claim state.
+ *
+ * Key:   "kf_room_<fixtureId>"
+ * Value: JSON { white: bool, black: bool }
+ *
+ * Flow when a room tab opens:
+ *   1. Read claimed roles from localStorage.
+ *   2. If BOTH white+black are already claimed → auto-join as Spectator.
+ *   3. Otherwise show the role screen, but grey-out / hide already-claimed roles.
+ *   4. When a player claims a role, write it to localStorage immediately.
+ *   5. On tab close / unload, release the claim so the player can rejoin.
+ */
+
+let roomParams=null; // fixture data decoded from URL hash
+
+function roomKey(fixtureId){ return 'kf_room_'+fixtureId; }
+
+function getClaimed(fixtureId){
+  try{ return JSON.parse(localStorage.getItem(roomKey(fixtureId)))||{white:false,black:false}; }
+  catch(e){ return {white:false,black:false}; }
+}
+function setClaimed(fixtureId,claimed){
+  try{ localStorage.setItem(roomKey(fixtureId),JSON.stringify(claimed)); }catch(e){}
+}
+function clearClaim(fixtureId,role){
+  const c=getClaimed(fixtureId);
+  if(role==='white')c.white=false;
+  else if(role==='black')c.black=false;
+  setClaimed(fixtureId,c);
+}
+
+function showRoleScreen(data){
+  roomParams=data;
+  document.getElementById('role-match-label').textContent=`${data.white}  vs  ${data.black}`;
+  document.getElementById('role-round-label').textContent=`Round ${data.round}`;
+
+  const claimed=getClaimed(data.fixtureId);
+  const bothTaken=claimed.white&&claimed.black;
+
+  // Both player slots are taken → skip role screen, go straight to spectator
+  if(bothTaken){
+    joinAs('spectator');
+    return;
+  }
+
+  // Build role cards — disable already-claimed player slots
+  function playerCard(role,icon,avatarStyle,name,desc){
+    const taken=(role==='white'&&claimed.white)||(role==='black'&&claimed.black);
+    if(taken){
+      // Already claimed: show as greyed-out, not clickable
+      return `<div class="role-card" style="opacity:.35;cursor:not-allowed;border-color:var(--border2)">
+        <div class="role-avatar" style="${avatarStyle}">${icon}</div>
+        <div class="role-name">${name}</div>
+        <div class="role-desc">${desc}<br/><span style="color:var(--red);font-size:.72rem;font-weight:600">Already in game</span></div>
+      </div>`;
+    }
+    const cls=role==='white'?'white-role':'black-role';
+    return `<div class="role-card ${cls}" onclick="joinAs('${role}')">
+      <div class="role-avatar" style="${avatarStyle}">${icon}</div>
+      <div class="role-name">${name}</div>
+      <div class="role-desc">${desc}</div>
+    </div>`;
+  }
+
+  const container=document.getElementById('role-buttons');
+  container.innerHTML=
+    playerCard('white','&#9814;','background:#e8eaf018;border:2px solid #e8eaf033',data.white,'Play as White.<br/>Move only white pieces.')+
+    playerCard('black','&#9820;','background:#1a1e2a;border:2px solid var(--border2)',data.black,'Play as Black.<br/>Move only black pieces.')+
+    `<div class="role-card spectator-role" onclick="joinAs('spectator')">
+      <div class="role-avatar" style="background:var(--amber-dim);border:2px solid #ffb30033">&#128065;&#65039;</div>
+      <div class="role-name">Spectator</div>
+      <div class="role-desc">Watch the game.<br/>No board interaction.</div>
+    </div>`;
+
+  showScreen('screen-role');
+}
+
+function joinAs(role){
+  myRole=role;
+  boardFlipped=(role==='black'); // black player sees board from their side by default
+
+  // Claim the role in localStorage so subsequent openers see it as taken
+  if(role==='white'||role==='black'){
+    const c=getClaimed(roomParams.fixtureId);
+    c[role]=true;
+    setClaimed(roomParams.fixtureId,c);
+
+    // Release the claim when this tab closes so the player can rejoin
+    window.addEventListener('beforeunload',()=>clearClaim(roomParams.fixtureId,role));
+  }
+
+  if(roomParams.tc) selectedTC=roomParams.tc;
+  currentMatch={fixtureId:roomParams.fixtureId,white:roomParams.white,black:roomParams.black};
+  document.getElementById('score-line').style.display='';
+  document.getElementById('sc-left').textContent=roomParams.white;
+  document.getElementById('sc-right').textContent=roomParams.black;
+  document.getElementById('sc-display').textContent='0 \u2013 0';
+  setRoleBadge();
+  launchGame(roomParams.white,roomParams.black,`Round ${roomParams.round} \u2014 Match Room`);
+}
+
+function setRoleBadge(){
+  const rd=document.getElementById('role-display');
+  const rb=document.getElementById('role-badge');
+  if(myRole==='white'){rd.textContent=roomParams?roomParams.white:'White';rb.className='badge badge-cyan';rb.textContent='White';}
+  else if(myRole==='black'){rd.textContent=roomParams?roomParams.black:'Black';rb.className='badge badge-cyan';rb.textContent='Black';}
+  else if(myRole==='both'){rd.textContent='Both Players';rb.className='badge badge-green';rb.textContent='Local';}
+  else{rd.textContent='Spectator';rb.className='badge badge-amber';rb.textContent='Watching';}
+  document.getElementById('spectator-bar').style.display=myRole==='spectator'?'':'none';
+}
+
+/* ─── GAME LAUNCH & REFRESH ─────────────────────── */
+function launchGame(whiteName,blackName,roomLabel){
+  game=new Chess();lastMove=null;selectedSq=null;validMoves=[];drag=null;
+  document.getElementById('name-white').textContent=whiteName;
+  document.getElementById('name-black').textContent=blackName;
+  document.getElementById('av-white').textContent=whiteName.charAt(0).toUpperCase();
+  document.getElementById('av-black').textContent=blackName.charAt(0).toUpperCase();
+  document.getElementById('room-label').textContent=roomLabel;
+  document.getElementById('role-info-bar').style.display='';
+  setRoleBadge();
+  updateCapturedLabels();
+  drawOfferedBy=null;hidDrawBanner();
+  document.getElementById('btn-draw').textContent='½ Draw';
+  document.getElementById('btn-draw').disabled=(myRole==='spectator');
+  document.getElementById('btn-undo').disabled=true;
+  initClocks();
+  if(roomParams&&myRole!=='spectator')startDrawPoll();
+  showScreen('screen-game');
+  resizeBoard();
+  refreshGameUI();
+}
+
+function updateCapturedLabels(){
+  // Top of board = opponent's side; bottom = your side (flips with board)
+  const topIsBlack=!boardFlipped;
+  document.getElementById('top-cap-lbl').textContent=topIsBlack?'Black':'White';
+  document.getElementById('bottom-cap-lbl').textContent=topIsBlack?'White':'Black';
+}
+
+function refreshGameUI(){
+  if(!game)return;
+  const st=document.getElementById('game-status');
+  let txt='',chk=false;
+  if(game.in_checkmate())txt=game.turn()==='w'?'Black wins \u2014 Checkmate':'White wins \u2014 Checkmate';
+  else if(game.in_stalemate())txt='Stalemate \u2014 Draw';
+  else if(game.in_draw())txt='Draw';
+  else if(game.in_check()){txt=game.turn()==='w'?'White in Check!':'Black in Check!';chk=true;}
+  else txt=game.turn()==='w'?'White to move':'Black to move';
+  st.textContent=txt;st.className='g-status'+(chk?' check':'');
+
+  const wt=game.turn()==='w';
+  document.getElementById('plate-white').className='p-plate'+(wt?' on-turn':'');
+  document.getElementById('plate-black').className='p-plate'+(!wt?' on-turn':'');
+
+  // Move history — only update when live (not reviewing)
+  if(!isReviewing()){
+    const hist=game.history();
+    refreshMoveList(hist, hist.length-1);
+    updateNavButtons(hist.length, hist.length);
+  }
+
+  // Captured pieces
+  const start={wP:8,wN:2,wB:2,wR:2,wQ:1,wK:1,bP:8,bN:2,bB:2,bR:2,bQ:1,bK:1};
+  const cur={wP:0,wN:0,wB:0,wR:0,wQ:0,wK:0,bP:0,bN:0,bB:0,bR:0,bQ:0,bK:0};
+  const G={wK:'\u2654',wQ:'\u2655',wR:'\u2656',wB:'\u2657',wN:'\u2658',wP:'\u2659',bK:'\u265A',bQ:'\u265B',bR:'\u265C',bB:'\u265D',bN:'\u265E',bP:'\u265F'};
+  game.board().flat().filter(Boolean).forEach(p=>cur[p.color+p.type.toUpperCase()]++);
+  let cW='',cB='';
+  ['Q','R','B','N','P'].forEach(t=>{
+    for(let i=0;i<start['b'+t]-cur['b'+t];i++)cW+=G['b'+t];
+    for(let i=0;i<start['w'+t]-cur['w'+t];i++)cB+=G['w'+t];
+  });
+  // Top strip shows pieces captured from the top-side player
+  const topIsBlack=!boardFlipped;
+  document.getElementById('top-cap-strip').textContent=topIsBlack?cW:cB;
+  document.getElementById('bottom-cap-strip').textContent=topIsBlack?cB:cW;
+
+  document.getElementById('btn-undo').disabled=myRole==='spectator'||game.history().length===0;
+}
+
+
+/* ─── MOVE NAVIGATION (back/forward review) ─────────
+   We keep a full history snapshot so the user can step
+   through positions without destroying game state.
+   reviewIdx = index into allMoves (0..n). When at tip
+   (reviewIdx === allMoves.length) we are "live".
+   In review mode: board is read-only, clocks paused,
+   a banner is shown. Navigating to end restores live mode.
+─────────────────────────────────────────────────────── */
+let allMoves    = [];  // array of verbose move objects for the full game
+let reviewIdx   = -1;  // -1 = live (not reviewing)
+
+function isReviewing(){ return reviewIdx !== -1; }
+
+function enterReview(){
+  if(isReviewing())return;
+  // Snapshot current full history
+  allMoves = game.history({verbose:true});
+  reviewIdx = allMoves.length; // start at tip (live position)
+  stopClocks(); // pause clock while reviewing
+  updateReviewBar();
+}
+
+function navTo(idx){
+  if(!allMoves.length) allMoves = game.history({verbose:true});
+  if(!allMoves.length) return;
+  reviewIdx = Math.max(0, Math.min(idx, allMoves.length));
+  rebuildBoardToIdx(reviewIdx);
+  updateReviewBar();
+}
+
+function navBy(delta){
+  if(!isReviewing()){
+    enterReview();
+    // after entering, move by delta
+    reviewIdx = Math.max(0, Math.min(reviewIdx + delta, allMoves.length));
+  } else {
+    reviewIdx = Math.max(0, Math.min(reviewIdx + delta, allMoves.length));
+  }
+  rebuildBoardToIdx(reviewIdx);
+  updateReviewBar();
+}
+
+function navToEnd(){
+  if(!isReviewing()) return;
+  reviewIdx = -1; // exit review
+  // Restore board to actual live position
+  rebuildBoardFromHistory(allMoves);
+  allMoves = [];
+  updateReviewBar();
+  // Restart clock only if game still going
+  if(game && !game.game_over() && clockWhite !== null) startClocks();
+}
+
+function rebuildBoardToIdx(idx){
+  // Replay from start to idx using allMoves
+  const tempGame = new Chess();
+  for(let i = 0; i < idx; i++) tempGame.move(allMoves[i]);
+  // Temporarily replace game's internal state for rendering
+  // We render the tempGame board without touching the real game
+  renderGameSnapshot(tempGame, idx > 0 ? allMoves[idx-1] : null, idx);
+}
+
+function rebuildBoardFromHistory(moves){
+  // Restore real game from full move list (exit review)
+  // game object is already at the correct position; just re-render
+  lastMove = moves.length ? {from:moves[moves.length-1].from, to:moves[moves.length-1].to} : null;
+  selectedSq=null; validMoves=[];
+  render();
+  refreshMoveList(game.history(), game.history().length - 1);
+  updateNavButtons(game.history().length, game.history().length);
+}
+
+function renderGameSnapshot(snap, lastMv, idx){
+  // Render a snapshot board (not the live game board) for review
+  selectedSq = null; validMoves = [];
+  lastMove = lastMv ? {from:lastMv.from, to:lastMv.to} : null;
+
+  // Temporarily swap game board data for render()
+  const realGame = game;
+  game = snap;
+  render();
+  game = realGame;
+
+  // Update move list highlighting
+  refreshMoveList(allMoves.map(m=>m.san), idx - 1);
+  updateNavButtons(idx, allMoves.length);
+}
+
+function updateReviewBar(){
+  const bar = document.getElementById('review-bar');
+  if(isReviewing() && reviewIdx < allMoves.length){
+    bar.classList.add('show');
+  } else {
+    bar.classList.remove('show');
+  }
+  updateNavButtons(isReviewing() ? reviewIdx : (game ? game.history().length : 0),
+                   isReviewing() ? allMoves.length : (game ? game.history().length : 0));
+}
+
+function refreshMoveList(hist, highlightIdx){
+  const ml = document.getElementById('move-list');
+  const empty = document.getElementById('move-empty');
+  document.getElementById('move-count').textContent = hist.length + (hist.length===1?' move':' moves');
+  if(!hist.length){ ml.innerHTML=''; ml.appendChild(empty); return; }
+  let html='';
+  for(let i=0;i<hist.length;i+=2){
+    const n=Math.floor(i/2)+1, wm=hist[i]||'', bm=hist[i+1]||'';
+    const wc = i===highlightIdx   ? 'cur' : '';
+    const bc = i+1===highlightIdx ? 'cur' : '';
+    html+=`<div class="mv-pair"><span class="mv-num">${n}.</span>`+
+          `<span class="mv-cell ${wc}" onclick="navTo(${i+1})">${wm}</span>`+
+          `<span class="mv-cell ${bc}" onclick="navTo(${i+2})">${bm}</span></div>`;
+  }
+  ml.innerHTML=html;
+  // Scroll to highlighted move
+  const curEl = ml.querySelector('.cur');
+  if(curEl) curEl.scrollIntoView({block:'nearest'});
+}
+
+function updateNavButtons(idx, total){
+  const atStart = idx <= 0;
+  const atEnd   = idx >= total;
+  const s = document.getElementById('btn-nav-start');
+  const b = document.getElementById('btn-nav-back');
+  const f = document.getElementById('btn-nav-fwd');
+  const e = document.getElementById('btn-nav-end');
+  if(s) s.disabled = atStart;
+  if(b) b.disabled = atStart;
+  if(f) f.disabled = atEnd;
+  if(e) e.disabled = atEnd || !isReviewing();
+}
+
+/* ─── GAME OVER ──────────────────────────────────── */
+function handleGameOver(){
+  if(!game.game_over())return;
+  let icon,title,body,result;
+  if(game.in_checkmate()){
+    result=game.turn()==='w'?'black':'white';
+    const winner=result==='white'?document.getElementById('name-white').textContent:document.getElementById('name-black').textContent;
+    icon=result==='white'?'\u265A':'\u2654';title='Checkmate!';body='<strong>'+winner+'</strong> wins the game.';
+  }else if(game.in_stalemate()){result='draw';icon='\u{1F91D}';title='Stalemate';body='No legal moves \u2014 draw.';}
+  else if(game.in_threefold_repetition()){result='draw';icon='\u{1F501}';title='Threefold Repetition';body='Position repeated 3\xd7 \u2014 draw.';}
+  else if(game.insufficient_material()){result='draw';icon='\u2696\uFE0F';title='Insufficient Material';body='Neither side can force mate \u2014 draw.';}
+  else{result='draw';icon='\u00BD';title='Draw';body='The game ends in a draw.';}
+
+  stopClocks();
+  // Record result for tournament BEFORE building actions (so score is committed)
+  if(roomParams){
+    if(window.opener&&!window.opener.closed)
+      window.opener.postMessage({type:'match_result',fixtureId:roomParams.fixtureId,result},window.location.origin);
+  } else if(currentMatch&&tournament){
+    recordMatchResult(result,currentMatch.fixtureId);
+  }
+
+  const actions=[];
+  // Primary: Stockfish analysis
+  actions.push({label:'\u{1F4CA} Analyse Game', cls:'btn-cyan', fn:()=>{ openReview(); }});
+  // Stay on board to self-review
+  actions.push({label:'OK \u2014 Review Moves', cls:'btn-outline', fn:()=>{
+    closeModal();
+    allMoves=game.history({verbose:true});
+    reviewIdx=-1;
+    updateReviewBar();
+    updateNavButtons(allMoves.length, allMoves.length);
+    refreshMoveList(game.history(), game.history().length-1);
+  }});
+  actions.push({label:'Play Again', cls:'btn-ghost', fn:()=>{closeModal();resetCurrentGame();}});
+  if(roomParams){
+    actions.push({label:'Close Room', cls:'btn-ghost', fn:()=>{window.close();}});
+  } else if(tournament){
+    actions.push({label:'Tournament Hub', cls:'btn-ghost', fn:()=>{closeModal();showScreen('screen-tournament-hub');renderTournamentHub();}});
+  } else {
+    actions.push({label:'Home', cls:'btn-ghost', fn:()=>{closeModal();showScreen('screen-home');}});
+  }
+  showModal(icon,title,body,actions);
+}
+
+function recordMatchResult(result,fixtureId){
+  if(!tournament)return;
+  const f=tournament.fixtures[fixtureId];
+  if(!f||f.status==='done')return;
+  f.status='done';f.result=result;
+  const sc=tournament.scores;
+  if(result==='white'){f.wPts=1;f.bPts=0;sc[f.white].pts+=1;sc[f.white].w+=1;sc[f.black].l+=1;}
+  else if(result==='black'){f.wPts=0;f.bPts=1;sc[f.black].pts+=1;sc[f.black].w+=1;sc[f.white].l+=1;}
+  else{f.wPts=0.5;f.bPts=0.5;sc[f.white].pts+=0.5;sc[f.white].d+=1;sc[f.black].pts+=0.5;sc[f.black].d+=1;}
+  sc[f.white].played+=1;sc[f.black].played+=1;
+  currentMatch=null;
+}
+
+function handleGameBack(){
+  if(roomParams){window.close();return;}
+  if(tournament){showConfirm('Leave Match Room?','The current game state will be lost.',()=>{closeModal();showScreen('screen-tournament-hub');renderTournamentHub();});}
+  else showConfirm('Leave Game?','Your current game will be lost.',()=>{closeModal();showScreen('screen-home');});
+}
+
+document.getElementById('btn-undo').addEventListener('click',()=>{
+  game.undo();
+  const h=game.history({verbose:true});
+  lastMove=h.length?{from:h[h.length-1].from,to:h[h.length-1].to}:null;
+  selectedSq=null;validMoves=[];render();refreshGameUI();
+});
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   STOCKFISH GAME REVIEW ENGINE
+   Uses Stockfish 16 NNUE (strongest freely available chess engine).
+   Analyses every position in the game at depth 18, classifies each
+   move (Best / Excellent / Good / Inaccuracy / Mistake / Blunder),
+   calculates accuracy scores per player, draws best-move arrows,
+   and shows the engine's suggested continuation line.
+═══════════════════════════════════════════════════════════════════ */
+
+/* ── Review state ──────────────────────────────────────────────── */
+let rvMoves      = [];   // verbose move list of the reviewed game
+let rvAnalysis   = [];   // per-move analysis results [{eval,bestMove,bestLine,class,delta}]
+let rvIdx        = 0;    // current position index (0 = start, N = after move N-1)
+let rvFlipped    = false;
+let rvSF         = null; // Stockfish worker
+let rvSFReady    = false;
+let rvSFQueue    = [];   // queued FEN positions to analyse
+let rvSFCurrent  = null; // {idx, fen, resolve}
+let rvCanvas, rvCtx, rvArrowC, rvArrowCtx;
+let rvSZ = 0, rvSQ = 0;
+
+/* ── Move classification thresholds (centipawn loss) ──────────── */
+const CLASS = {
+  BOOK:       {label:'Book',       sym:'📖', cls:'ann-book'},
+  BEST:       {label:'Best',       sym:'★',  cls:'ann-best'},
+  EXCELLENT:  {label:'Excellent',  sym:'!!', cls:'ann-excellent'},
+  GOOD:       {label:'Good',       sym:'!',  cls:'ann-good'},
+  INACCURACY: {label:'Inaccuracy', sym:'?!', cls:'ann-inaccuracy'},
+  MISTAKE:    {label:'Mistake',    sym:'?',  cls:'ann-mistake'},
+  BLUNDER:    {label:'Blunder',    sym:'??', cls:'ann-blunder'},
+  FORCED:     {label:'Forced',     sym:'□',  cls:'ann-forced'},
+};
+
+function classifyMove(cploss, moveNum) {
+  if (moveNum <= 10) return CLASS.BOOK;
+  if (cploss <= 0)   return CLASS.BEST;
+  if (cploss <= 10)  return CLASS.EXCELLENT;
+  if (cploss <= 25)  return CLASS.GOOD;
+  if (cploss <= 50)  return CLASS.INACCURACY;
+  if (cploss <= 100) return CLASS.MISTAKE;
+  return CLASS.BLUNDER;
+}
+
+/* Accuracy formula used by chess.com / Lichess hybrid */
+function cpToAccuracy(avgCpLoss) {
+  // Maps average centipawn loss → accuracy %
+  // 0 cp loss = 100%, ~300 cp avg loss ≈ 50%
+  return Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * avgCpLoss) - 3.1669)).toFixed(1);
+}
+
+/* ── Initialise Stockfish ──────────────────────────────────────── */
+function initStockfish() {
+  try {
+    // Stockfish 16 loaded via CDN script tag as a global
+    if (typeof Stockfish === 'undefined') {
+      setEngineStatus('Stockfish unavailable — CDN blocked', false);
+      return;
+    }
+    rvSF = Stockfish();
+    rvSF.onmessage = onSFMessage;
+    rvSF.postMessage('uci');
+    rvSF.postMessage('setoption name Hash value 128');
+    rvSF.postMessage('setoption name Threads value 1');
+    rvSF.postMessage('ucinewgame');
+    rvSF.postMessage('isready');
+  } catch(e) {
+    setEngineStatus('Engine error: ' + e.message, false);
+  }
+}
+
+function setEngineStatus(msg, analyzing) {
+  const dot = document.getElementById('rv-engine-dot');
+  const lbl = document.getElementById('rv-engine-label');
+  if (!dot || !lbl) return;
+  dot.className = 'engine-dot' + (analyzing ? ' analyzing' : (rvSFReady ? ' ready' : ''));
+  lbl.textContent = msg;
+}
+
+function onSFMessage(line) {
+  if (typeof line !== 'string') line = line.data;
+
+  if (line === 'readyok' && !rvSFReady) {
+    rvSFReady = true;
+    setEngineStatus('Stockfish 16 ready', false);
+    document.getElementById('rv-engine-dot').className = 'engine-dot ready';
+    processNextSFJob();
+    return;
+  }
+
+  if (!rvSFCurrent) return;
+
+  // Parse info lines for depth/score/pv
+  if (line.startsWith('info') && line.includes('score') && line.includes('pv')) {
+    const depthM  = line.match(/depth (\d+)/);
+    const cpM     = line.match(/score cp (-?\d+)/);
+    const mateM   = line.match(/score mate (-?\d+)/);
+    const pvM     = line.match(/ pv (.+)/);
+    const depth   = depthM ? parseInt(depthM[1]) : 0;
+    if (depth < 10) return; // skip shallow info lines
+
+    let evalCp = cpM ? parseInt(cpM[1]) : (mateM ? (parseInt(mateM[1]) > 0 ? 30000 : -30000) : 0);
+    // Score is always from the side-to-move perspective; normalise to White's POV
+    if (rvSFCurrent.sideToMove === 'b') evalCp = -evalCp;
+
+    const pv = pvM ? pvM[1].trim().split(' ') : [];
+    rvSFCurrent.bestEval = evalCp;
+    rvSFCurrent.bestMove = pv[0] || '';
+    rvSFCurrent.bestLine = pv.slice(0, 5);
+  }
+
+  if (line.startsWith('bestmove')) {
+    const bm = line.split(' ')[1];
+    if (rvSFCurrent.bestMove === '') rvSFCurrent.bestMove = bm;
+    const job = rvSFCurrent;
+    rvSFCurrent = null;
+    job.resolve(job);
+    processNextSFJob();
+  }
+}
+
+function sfAnalyse(idx, fen, sideToMove) {
+  return new Promise(resolve => {
+    rvSFQueue.push({ idx, fen, sideToMove, bestEval: 0, bestMove: '', bestLine: [], resolve });
+    if (rvSFReady && !rvSFCurrent) processNextSFJob();
+  });
+}
+
+function processNextSFJob() {
+  if (rvSFCurrent || rvSFQueue.length === 0) return;
+  rvSFCurrent = rvSFQueue.shift();
+  rvSF.postMessage('position fen ' + rvSFCurrent.fen);
+  rvSF.postMessage('go depth 18');
+}
+
+/* ── Open review screen ────────────────────────────────────────── */
+function openReview() {
+  // Snapshot the finished game's moves
+  rvMoves   = game.history({verbose: true});
+  rvAnalysis = new Array(rvMoves.length).fill(null);
+  rvIdx     = rvMoves.length; // start at final position
+  rvFlipped = boardFlipped;
+
+  // Player names
+  const wName = document.getElementById('name-white').textContent;
+  const bName = document.getElementById('name-black').textContent;
+  document.getElementById('rv-w-name').textContent = wName;
+  document.getElementById('rv-b-name').textContent = bName;
+  document.getElementById('rv-players-label').textContent = wName + ' vs ' + bName;
+
+  // Result badge
+  let resultTxt = 'Game Over';
+  if (game.in_checkmate()) resultTxt = game.turn()==='w' ? bName+' wins' : wName+' wins';
+  else if (game.in_draw()) resultTxt = 'Draw';
+  document.getElementById('rv-result-badge').textContent = resultTxt;
+
+  closeModal();
+  showScreen('screen-review');
+
+  // Setup canvases
+  rvCanvas    = document.getElementById('rv-canvas');
+  rvCtx       = rvCanvas.getContext('2d');
+  rvArrowC    = document.getElementById('rv-arrow-canvas');
+  rvArrowCtx  = rvArrowC.getContext('2d');
+  rvResizeBoard();
+  rvRenderBoard(rvIdx);
+  rvRenderMoveList();
+  rvUpdateNavBtns();
+
+  // Hide summary until analysis done
+  document.getElementById('rv-summary').style.display = 'none';
+  document.getElementById('rv-detail-body').innerHTML =
+    '<span style="color:var(--text3)">Analysis loading&hellip; navigate moves while Stockfish processes.</span>';
+
+  // Start Stockfish analysis asynchronously
+  if (!rvSF) initStockfish();
+  runFullAnalysis(wName, bName);
+}
+
+function closeReview() {
+  // Abort pending SF jobs
+  rvSFQueue = [];
+  showScreen('screen-game');
+}
+
+/* ── Full game analysis pipeline ───────────────────────────────── */
+async function runFullAnalysis(wName, bName) {
+  setEngineStatus('Analysing with Stockfish 16…', true);
+  document.getElementById('rv-analyzing').style.display = 'flex';
+
+  // Build position list: start pos + after each move
+  const positions = [];
+  const tempGame  = new Chess();
+  positions.push({ fen: tempGame.fen(), stm: tempGame.turn() });
+  for (const mv of rvMoves) {
+    tempGame.move(mv);
+    positions.push({ fen: tempGame.fen(), stm: tempGame.turn() });
+  }
+
+  // Wait for Stockfish to be ready (poll)
+  if (!rvSFReady) {
+    if (!rvSF) initStockfish();
+    await new Promise(res => {
+      const t = setInterval(() => { if (rvSFReady) { clearInterval(t); res(); } }, 200);
+    });
+  }
+
+  const total = positions.length;
+  // Analyse all positions (each one gives us the eval BEFORE the next move)
+  const evals = [];
+  for (let i = 0; i < total; i++) {
+    const msg = 'Analysing position ' + i + ' / ' + (total-1) + '…';
+    setEngineStatus(msg, true);
+    document.getElementById('rv-analyzing-msg').textContent = msg;
+    const job = await sfAnalyse(i, positions[i].fen, positions[i].stm);
+    evals.push({ evalCp: job.bestEval, bestMove: job.bestMove, bestLine: job.bestLine });
+    // Update progress
+    const pct = Math.round(i / (total-1) * 100);
+    document.getElementById('rv-eval-fill').style.width = pct + '%';
+  }
+
+  // Classify each move by comparing eval before and after
+  const wCpLoss = [], bCpLoss = [];
+  for (let i = 0; i < rvMoves.length; i++) {
+    const mv       = rvMoves[i];
+    const evalBefore = evals[i].evalCp;      // White-POV eval before this move
+    const evalAfter  = evals[i+1].evalCp;    // White-POV eval after this move
+    const isWhite    = mv.color === 'w';
+    // centipawn loss from the mover's perspective
+    const cpLoss = isWhite
+      ? Math.max(0, evalBefore - evalAfter)   // White wants higher eval
+      : Math.max(0, evalAfter  - evalBefore); // Black wants lower eval (more negative)
+    const moveClass = classifyMove(cpLoss, i+1);
+    rvAnalysis[i] = {
+      evalAfter,
+      evalBefore,
+      bestMove : evals[i].bestMove,
+      bestLine : evals[i].bestLine,
+      cpLoss,
+      moveClass,
+    };
+    (isWhite ? wCpLoss : bCpLoss).push(cpLoss);
+  }
+
+  // Accuracy scores
+  const wAvg = wCpLoss.length ? wCpLoss.reduce((a,b)=>a+b,0)/wCpLoss.length : 0;
+  const bAvg = bCpLoss.length ? bCpLoss.reduce((a,b)=>a+b,0)/bCpLoss.length : 0;
+  document.getElementById('rv-w-acc').textContent = cpToAccuracy(wAvg) + '%';
+  document.getElementById('rv-b-acc').textContent = cpToAccuracy(bAvg) + '%';
+
+  // Classification summary counts
+  const counts = {};
+  rvAnalysis.forEach(a => {
+    const k = a.moveClass.label;
+    counts[k] = (counts[k]||0) + 1;
+  });
+  const pillColors = {
+    'Book':'#80d8ff22','Best':'#00e67622','Excellent':'#69f0ae22','Good':'#b9f6ca22',
+    'Inaccuracy':'#ffb30022','Mistake':'#ff910022','Blunder':'#ff174422','Forced':'#44444422'
+  };
+  const pillBorder = {
+    'Book':'#80d8ff55','Best':'#00e67655','Excellent':'#69f0ae55','Good':'#b9f6ca55',
+    'Inaccuracy':'#ffb30055','Mistake':'#ff910055','Blunder':'#ff174455','Forced':'#44444455'
+  };
+  const pillText = {
+    'Book':'#80d8ff','Best':'#00e676','Excellent':'#69f0ae','Good':'#b9f6ca',
+    'Inaccuracy':'#ffb300','Mistake':'#ff9100','Blunder':'#ff1744','Forced':'#8892a4'
+  };
+  const summaryOrder = ['Best','Excellent','Good','Inaccuracy','Mistake','Blunder','Book','Forced'];
+  let pillHtml = '';
+  summaryOrder.forEach(k => {
+    if (!counts[k]) return;
+    pillHtml += `<span class="cs-pill" style="background:${pillColors[k]};border:1px solid ${pillBorder[k]};color:${pillText[k]}">`
+              + counts[k] + ' ' + k + '</span>';
+  });
+  document.getElementById('rv-class-summary').innerHTML = pillHtml;
+  document.getElementById('rv-summary').style.display = '';
+
+  document.getElementById('rv-analyzing').style.display = 'none';
+  setEngineStatus('Analysis complete — Stockfish 16 NNUE', false);
+  document.getElementById('rv-engine-dot').className = 'engine-dot ready';
+
+  // Refresh current move detail and move list
+  rvRenderMoveList();
+  rvShowDetail(rvIdx);
+  // Restore eval bar to current position
+  rvUpdateEvalBar(rvIdx > 0 ? evals[rvIdx].evalCp : 0);
+}
+
+/* ── Review board rendering ────────────────────────────────────── */
+function rvResizeBoard() {
+  const wrap = document.getElementById('rv-board-wrap');
+  const col  = wrap.parentElement;
+  const hdr  = document.querySelector('.rv-header');
+  const availH = window.innerHeight - (hdr ? hdr.offsetHeight : 56) - 120;
+  const availW = col ? col.getBoundingClientRect().width - 32 : window.innerWidth - 340;
+  rvSZ = Math.max(Math.floor(Math.min(availH, availW, 820)), 240);
+  rvSQ = rvSZ / 8;
+  [rvCanvas, rvArrowC].forEach(c => {
+    c.width = rvSZ; c.height = rvSZ;
+    c.style.width = rvSZ+'px'; c.style.height = rvSZ+'px';
+  });
+}
+
+function rvSq2xy(sq) {
+  const col = sq.charCodeAt(0) - 97;
+  const row = 8 - parseInt(sq[1]);
+  const c = rvFlipped ? 7-col : col;
+  const r = rvFlipped ? 7-row : row;
+  return { x: c*rvSQ + rvSQ/2, y: r*rvSQ + rvSQ/2 };
+}
+
+function rvRenderBoard(idx) {
+  if (!rvCtx) return;
+  rvCtx.clearRect(0, 0, rvSZ, rvSZ);
+  rvArrowCtx.clearRect(0, 0, rvSZ, rvSZ);
+
+  // Rebuild game to idx
+  const snap = new Chess();
+  for (let i = 0; i < idx; i++) snap.move(rvMoves[i]);
+  const bd = snap.board();
+
+  const lastMv = idx > 0 ? rvMoves[idx-1] : null;
+
+  for (let row=0; row<8; row++) {
+    for (let col=0; col<8; col++) {
+      const light = (row+col)%2 === 0;
+      // Which square does this cell represent?
+      const fc = rvFlipped ? 7-col : col;
+      const fr = rvFlipped ? 7-row : row;
+      const sq = String.fromCharCode(97+fc) + (8-fr);
+      const px = col*rvSQ, py = row*rvSQ;
+
+      rvCtx.fillStyle = light ? '#E8D5B0' : '#7B4A2D';
+      rvCtx.fillRect(px, py, rvSQ, rvSQ);
+
+      // Last-move highlight
+      if (lastMv && (sq===lastMv.from||sq===lastMv.to)) {
+        rvCtx.fillStyle = 'rgba(255,200,60,0.32)';
+        rvCtx.fillRect(px, py, rvSQ, rvSQ);
+      }
+
+      // Coordinates
+      rvCtx.font = `600 ${rvSQ*.13}px Inter,sans-serif`;
+      rvCtx.fillStyle = light ? '#8B6343' : '#C8A87A';
+      if (col===0) { rvCtx.textAlign='left'; rvCtx.fillText(rvFlipped?fr+1:8-fr, px+rvSQ*.05, py+rvSQ*.2); }
+      if (row===7) { rvCtx.textAlign='right'; rvCtx.fillText(String.fromCharCode(rvFlipped?104-fc:97+fc), px+rvSQ*.96, py+rvSQ*.96); }
+      rvCtx.textAlign='left';
+
+      // Piece
+      const piece = bd[fr][fc];
+      if (piece) {
+        const fn = PIECES[piece.type.toUpperCase()];
+        if (fn) fn(rvCtx, px, py, rvSQ, piece.color==='w');
+      }
+    }
+  }
+
+  // Draw best-move arrow if analysis available for this position
+  if (idx < rvMoves.length && rvAnalysis[idx] && rvAnalysis[idx].bestMove) {
+    drawArrow(rvAnalysis[idx].bestMove);
+  }
+
+  // Update eval bar
+  if (rvAnalysis[idx > 0 ? idx-1 : 0]) {
+    const ev = idx > 0 ? rvAnalysis[idx-1].evalAfter : 0;
+    rvUpdateEvalBar(ev);
+  } else {
+    rvUpdateEvalBar(0);
+  }
+}
+
+function drawArrow(uciMove) {
+  if (!uciMove || uciMove.length < 4) return;
+  const from = uciMove.slice(0,2);
+  const to   = uciMove.slice(2,4);
+  const f = rvSq2xy(from);
+  const t = rvSq2xy(to);
+
+  const ctx = rvArrowCtx;
+  const headLen = rvSQ * 0.38;
+  const lineW   = rvSQ * 0.14;
+
+  const angle = Math.atan2(t.y - f.y, t.x - f.x);
+  const tx = t.x - Math.cos(angle) * headLen * 0.4;
+  const ty = t.y - Math.sin(angle) * headLen * 0.4;
+
+  ctx.save();
+  ctx.globalAlpha = 0.82;
+  ctx.strokeStyle = '#F5C842';
+  ctx.fillStyle   = '#F5C842';
+  ctx.lineWidth   = lineW;
+  ctx.lineCap     = 'round';
+
+  // Shaft
+  ctx.beginPath();
+  ctx.moveTo(f.x, f.y);
+  ctx.lineTo(tx, ty);
+  ctx.stroke();
+
+  // Arrowhead
+  ctx.beginPath();
+  ctx.moveTo(t.x, t.y);
+  ctx.lineTo(t.x - headLen*Math.cos(angle-Math.PI/6), t.y - headLen*Math.sin(angle-Math.PI/6));
+  ctx.lineTo(t.x - headLen*Math.cos(angle+Math.PI/6), t.y - headLen*Math.sin(angle+Math.PI/6));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function rvUpdateEvalBar(cp) {
+  // Convert cp to a 0-100 percentage (50 = equal)
+  const clamp = Math.max(-1000, Math.min(1000, cp));
+  const pct   = 50 + clamp / 20; // ±1000cp maps to 0-100%
+  document.getElementById('rv-eval-fill').style.width = Math.max(2,Math.min(98,pct)) + '%';
+  const display = Math.abs(cp) >= 29000
+    ? (cp>0?'M':'m') + '♞'
+    : (cp>=0?'+':'') + (cp/100).toFixed(2);
+  document.getElementById('rv-eval-white').textContent = cp >= 0 ? display : '';
+  document.getElementById('rv-eval-black').textContent = cp < 0  ? display : '';
+}
+
+/* ── Move list for review screen ───────────────────────────────── */
+function rvRenderMoveList() {
+  const ml = document.getElementById('rv-move-list');
+  if (!rvMoves.length) { ml.innerHTML='<span style="color:var(--text3);font-size:.8rem">No moves.</span>'; return; }
+  let html = '';
+  for (let i=0; i<rvMoves.length; i+=2) {
+    const n = Math.floor(i/2)+1;
+    html += '<div class="rv-mv-pair"><span class="rv-mv-num">'+n+'.</span>';
+    [i, i+1].forEach(j => {
+      if (j >= rvMoves.length) { html += '<span class="rv-mv-cell"></span>'; return; }
+      const mv  = rvMoves[j];
+      const an  = rvAnalysis[j];
+      const cur = (rvIdx === j+1) ? 'rv-cur' : '';
+      const sym = an ? '<span class="mv-ann '+an.moveClass.cls+'">'+an.moveClass.sym+'</span>' : '';
+      html += '<span class="rv-mv-cell '+cur+'" onclick="rvNavTo('+(j+1)+')">'
+            + '<span class="mv-san">'+mv.san+'</span>'+sym+'</span>';
+    });
+    html += '</div>';
+  }
+  ml.innerHTML = html;
+  const curEl = ml.querySelector('.rv-cur');
+  if (curEl) curEl.scrollIntoView({block:'nearest'});
+}
+
+/* ── Detail card for current move ──────────────────────────────── */
+function rvShowDetail(idx) {
+  const db = document.getElementById('rv-detail-body');
+  if (idx === 0) {
+    db.innerHTML = '<span style="color:var(--text3)">Starting position — navigate forward to see analysis.</span>';
+    return;
+  }
+  const an = rvAnalysis[idx-1];
+  if (!an) {
+    db.innerHTML = '<span style="color:var(--text3)">Analysing&hellip;</span>';
+    return;
+  }
+  const mv     = rvMoves[idx-1];
+  const clr    = mv.color==='w' ? 'White' : 'Black';
+  const cpDisp = an.cpLoss === 0 ? '0' : '-'+an.cpLoss;
+  const evalDisp = an.evalAfter >= 29000 ? 'Mate for White'
+                 : an.evalAfter <= -29000 ? 'Mate for Black'
+                 : (an.evalAfter>=0?'+':'') + (an.evalAfter/100).toFixed(2);
+
+  // Reconstruct best-move SAN
+  let bestSAN = an.bestMove;
+  if (an.bestMove) {
+    const t = new Chess();
+    for (let i=0;i<idx-1;i++) t.move(rvMoves[i]);
+    const bm = t.move({from:an.bestMove.slice(0,2),to:an.bestMove.slice(2,4),promotion:'q'});
+    if (bm) bestSAN = bm.san;
+  }
+
+  // Best continuation line in SAN
+  let lineHtml = '';
+  if (an.bestLine && an.bestLine.length) {
+    const t2 = new Chess();
+    for (let i=0;i<idx-1;i++) t2.move(rvMoves[i]);
+    const sans = [];
+    an.bestLine.forEach(uci => {
+      const m = t2.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:'q'});
+      if (m) sans.push(m.san);
+    });
+    if (sans.length) {
+      lineHtml = '<div class="best-move-line">'
+               + '<div class="bml-label">Best continuation</div>'
+               + '<div class="bml-moves">'+sans.join(' ')+'</div></div>';
+    }
+  }
+
+  db.innerHTML =
+    '<div class="analysis-card">'
+    + '<div class="ac-move">'
+      + '<span style="color:var(--text2);font-size:.8rem;margin-right:6px">'+(Math.ceil(idx/2)+'.'+(mv.color==='b'?'..':''))+'</span>'
+      + '<span style="color:var(--text)">'+mv.san+'</span>'
+      + ' <span class="mv-ann '+an.moveClass.cls+'" style="font-size:.9rem">'+an.moveClass.sym+'</span>'
+      + ' <span class="badge" style="background:'+getBadgeBg(an.moveClass)+';color:'+getBadgeColor(an.moveClass)+';border:1px solid '+getBadgeBorder(an.moveClass)+';margin-left:4px">'+an.moveClass.label+'</span>'
+    + '</div>'
+    + '<div class="ac-row"><span class="ac-label">'+clr+' played</span><span class="ac-val">'+mv.san+'</span></div>'
+    + '<div class="ac-row"><span class="ac-label">Best move</span><span class="ac-val" style="color:var(--cyan)">'+bestSAN+'</span></div>'
+    + '<div class="ac-row"><span class="ac-label">Centipawn loss</span><span class="ac-val" style="color:'+(an.cpLoss>100?'var(--red)':an.cpLoss>25?'var(--amber)':'var(--green)')+'">'+cpDisp+'</span></div>'
+    + '<div class="ac-row"><span class="ac-label">Eval after move</span><span class="ac-val">'+evalDisp+'</span></div>'
+    + '</div>'
+    + lineHtml;
+}
+
+function getBadgeBg(cls) {
+  const m = {'Best':'#00e67614','Excellent':'#69f0ae14','Good':'#b9f6ca14','Inaccuracy':'#ffb30014','Mistake':'#ff910014','Blunder':'#ff174414','Book':'#80d8ff14','Forced':'#44444414'};
+  return m[cls.label]||'#22222214';
+}
+function getBadgeColor(cls) {
+  const m = {'Best':'#00e676','Excellent':'#69f0ae','Good':'#b9f6ca','Inaccuracy':'#ffb300','Mistake':'#ff9100','Blunder':'#ff1744','Book':'#80d8ff','Forced':'#8892a4'};
+  return m[cls.label]||'#8892a4';
+}
+function getBadgeBorder(cls) {
+  const m = {'Best':'#00e67655','Excellent':'#69f0ae55','Good':'#b9f6ca55','Inaccuracy':'#ffb30055','Mistake':'#ff910055','Blunder':'#ff174455','Book':'#80d8ff55','Forced':'#44444455'};
+  return m[cls.label]||'#44444455';
+}
+
+/* ── Navigation in review screen ───────────────────────────────── */
+function rvNavTo(idx) {
+  rvIdx = Math.max(0, Math.min(idx, rvMoves.length));
+  rvRenderBoard(rvIdx);
+  rvRenderMoveList();
+  rvShowDetail(rvIdx);
+  rvUpdateNavBtns();
+}
+function rvNavBy(delta) { rvNavTo(rvIdx + delta); }
+function rvUpdateNavBtns() {
+  const s = document.getElementById('rv-btn-start');
+  const b = document.getElementById('rv-btn-back');
+  const f = document.getElementById('rv-btn-fwd');
+  const e = document.getElementById('rv-btn-end');
+  if(s) s.disabled = rvIdx <= 0;
+  if(b) b.disabled = rvIdx <= 0;
+  if(f) f.disabled = rvIdx >= rvMoves.length;
+  if(e) e.disabled = rvIdx >= rvMoves.length;
+}
+
+/* Keyboard support for review screen */
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('screen-review').classList.contains('active')) return;
+  if (e.key === 'ArrowLeft')  rvNavBy(-1);
+  if (e.key === 'ArrowRight') rvNavBy(1);
+  if (e.key === 'ArrowUp')    rvNavTo(0);
+  if (e.key === 'ArrowDown')  rvNavTo(rvMoves.length);
+});
+
+/* Resize review board */
+let rvResizeTimer;
+window.addEventListener('resize', () => {
+  if (!document.getElementById('screen-review').classList.contains('active')) return;
+  clearTimeout(rvResizeTimer);
+  rvResizeTimer = setTimeout(() => { rvResizeBoard(); rvRenderBoard(rvIdx); }, 80);
+});
+
+/* ─── BOOT ───────────────────────────────────────── */
+buildNameFields();
+buildTCGrid('duel-tc-grid');
+buildTCGrid('tourn-tc-grid');
+initStockfish(); // preload engine so it's ready when review opens
+
+// Check if this tab was opened as a match room (URL hash contains room data)
+(function checkRoomHash(){
+  const hash=window.location.hash;
+  if(hash&&hash.startsWith('#room=')){
+    try{
+      const data=JSON.parse(decodeURIComponent(hash.slice(6)));
+      if(data.mode==='room') showRoleScreen(data);
+    }catch(e){console.error('Failed to parse room data',e);}
+  }
+})();
+
+let resizeTimer;
+window.addEventListener('resize',()=>{
+  clearTimeout(resizeTimer);
+  resizeTimer=setTimeout(()=>{if(document.getElementById('screen-game').classList.contains('active'))resizeBoard();},80);
+});
+</script>
+</body>
+</html>
