@@ -119,7 +119,7 @@ input:focus{border-color:var(--cyan)}input::placeholder{color:var(--text3)}
 .ss{padding:12px 14px;border-bottom:1px solid var(--border);flex-shrink:0}
 .ss.grow{flex:1;overflow:hidden;display:flex;flex-direction:column}
 #board-wrap{position:relative;flex-shrink:0}
-canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 4px 32px rgba(80,30,5,0.45),0 0 0 2px #3D1F0A}
+canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 0 0 1px #2a2d36,0 8px 32px rgba(0,0,0,0.45)}
 #drag-canvas{position:absolute;top:0;left:0;pointer-events:none;border-radius:8px}
 /* Player info row above/below board */
 .cap-row{display:flex;align-items:center;gap:10px;width:100%}
@@ -165,7 +165,7 @@ canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 4px 32px r
 /* Left: board */
 .rv-board-col{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;flex:1;min-width:0;gap:8px}
 #rv-board-wrap{position:relative;flex-shrink:0}
-#rv-canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 4px 32px rgba(80,30,5,0.45),0 0 0 2px #3D1F0A}
+#rv-canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 0 0 1px #2a2d36,0 8px 32px rgba(0,0,0,0.45)}
 /* Right: analysis panel */
 .rv-panel{width:320px;flex-shrink:0;border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
 .rv-section{padding:12px 14px;border-bottom:1px solid var(--border);flex-shrink:0}
@@ -177,7 +177,7 @@ canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 4px 32px r
 .engine-dot.ready{background:var(--green)}
 /* Eval bar */
 .eval-bar-wrap{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin:8px 0 4px}
-.eval-bar-fill{height:100%;background:linear-gradient(90deg,#D2A028,#F5C842);border-radius:4px;transition:width .4s ease}
+.eval-bar-fill{height:100%;background:linear-gradient(90deg,var(--cyan),#00b8d4);border-radius:4px;transition:width .4s ease}
 .eval-label{display:flex;justify-content:space-between;font-size:.68rem;color:var(--text3);font-family:"JetBrains Mono",monospace}
 /* Nav row */
 .rv-nav{display:flex;gap:4px;padding:8px 14px;flex-shrink:0;border-bottom:1px solid var(--border)}
@@ -364,7 +364,7 @@ canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 4px 32px r
         <div id="top-cap-strip" class="cap-strip"></div>
         <div class="player-timer" id="timer-top">&#8212;</div>
       </div>
-      <div id="board-wrap"><canvas id="chess-canvas"></canvas><canvas id="drag-canvas"></canvas></div>
+      <div id="board-wrap"><canvas id="chess-canvas" width="1" height="1"></canvas><canvas id="drag-canvas" width="1" height="1" style="position:absolute;top:0;left:0;pointer-events:none"></canvas></div>
       <!-- Bottom player row: label + captured pieces + timer -->
       <div class="cap-row" id="bottom-player-row">
         <span class="cap-lbl" id="bottom-cap-lbl">White</span>
@@ -551,493 +551,90 @@ function showConfirm(title,body,onOk){
 }
 function closeConfirm(){document.getElementById('confirm-modal').style.display='none';}
 
-/* ─── PIECE DRAWING  (Glass Theme v2) ────────────────────────────────────────
-   Rendering layers per piece (bottom → top):
-   0. Ambient-occlusion ellipse   — grounded shadow pool under the piece
-   1. Body fill (clipped path)    — 3-stop radial gradient: bright core, mid glass, dark edge
-   2. Outer Fresnel rim           — wide semi-transparent stroke (edge glow)
-   3. Inner rim highlight         — thin bright stroke just inside the edge
-   4. Frosted inner face          — small central radial overlay (depth / thickness)
-   5. Primary specular            — sharp upper-left ellipse (direct light source)
-   6. Caustic patch               — soft lower-right blob (light refracted through glass)
-   7. Detail strokes              — fine lines for piece identity (cross, band, mane…)
-
-   White glass : icy crystal — blue-white, high transparency, brilliant highlights
-   Black glass : smoked obsidian — deep navy/indigo, violet subsurface, blue caustics
+/* ─── PIECE DRAWING  (Classic Geometric Theme) ─────────────────────────────
+   Clean bold geometric shapes drawn with Canvas 2D.
+   White pieces: warm ivory fill (#F0EEE9) with dark stroke.
+   Black pieces: near-black fill (#1E2028) with light stroke.
+   No gradients, no shadows — renders instantly on any device.
 ──────────────────────────────────────────────────────────────────────────── */
 
-/* ── Color palettes ─────────────────────────────────────────────────────── */
-function glassColors(w) {
-  if (w) return {
-    core:    'rgba(245,252,255,0.96)',   // 0-stop: bright icy core
-    mid:     'rgba(180,225,250,0.60)',   // mid gradient
-    edge:    'rgba(100,175,220,0.28)',   // outer edge (nearly clear)
-    rimOuter:'rgba(200,235,255,0.45)',   // wide outer Fresnel rim
-    rimInner:'rgba(255,255,255,0.92)',   // sharp inner highlight line
-    frost:   'rgba(230,245,255,0.22)',   // frosted face overlay
-    shine:   'rgba(255,255,255,0.98)',   // primary specular
-    caustic: 'rgba(160,220,255,0.30)',   // caustic light patch
-    ao:      'rgba(30, 60,120,0.28)',    // ambient-occlusion shadow pool
-    detail:  'rgba(80, 155,220,0.90)',   // band / cross detail lines
-    eye:     'rgba(20,  80,200,1.00)',   // knight eye (iris)
-    nostril: 'rgba(60, 130,200,0.80)',   // knight nostril
-  };
-  return {
-    core:    'rgba(30, 25, 90,0.97)',    // deep indigo core
-    mid:     'rgba(55, 40,130,0.80)',    // violet mid
-    edge:    'rgba(80, 60,160,0.35)',    // dark edge
-    rimOuter:'rgba(100,110,255,0.40)',   // blue-violet outer rim
-    rimInner:'rgba(160,175,255,0.85)',   // bright inner rim
-    frost:   'rgba(100,115,200,0.18)',   // frosted face
-    shine:   'rgba(190,205,255,0.95)',   // primary specular
-    caustic: 'rgba(120,140,255,0.28)',   // blue caustic
-    ao:      'rgba(5,   5, 25,0.45)',    // deep shadow pool
-    detail:  'rgba(140,160,255,0.90)',   // band / cross lines
-    eye:     'rgba(180,205,255,1.00)',   // knight eye (glowing)
-    nostril: 'rgba(110,140,240,0.85)',   // knight nostril
-  };
+const CLR={
+  sqL:'#D4DCF0', sqD:'#4A6FA5',
+  selL:'rgba(0,229,255,0.25)', selD:'rgba(0,229,255,0.25)',
+  dot:'rgba(0,229,255,0.70)', ring:'rgba(0,229,255,0.55)',
+  check:'rgba(224,82,82,0.55)', lastMove:'rgba(240,208,64,0.35)',
+  coordLight:'#4A6FA5', coordDark:'#D4DCF0',
+};
+
+function dc(ctx,cx,cy,r,fill,stroke,sw){
+  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
+  ctx.fillStyle=fill;ctx.fill();
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw||1.5;ctx.stroke();}
+}
+function rr(ctx,x,y,w,h,r,fill,stroke,sw){
+  ctx.beginPath();ctx.roundRect(x,y,w,h,r);
+  ctx.fillStyle=fill;ctx.fill();
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw||1.5;ctx.stroke();}
 }
 
-/* ── Core rendering helpers ─────────────────────────────────────────────── */
-
-/* 0. Ambient-occlusion pool beneath the piece */
-function glassAO(ctx, cx, bottomY, rx, ry, g) {
-  const ao = ctx.createRadialGradient(cx, bottomY, 0, cx, bottomY, rx);
-  ao.addColorStop(0,   g.ao);
-  ao.addColorStop(0.6, g.ao.replace(/[\d.]+\)$/, '0.10)'));
-  ao.addColorStop(1,   'rgba(0,0,0,0)');
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(cx, bottomY, rx, ry, 0, 0, Math.PI*2);
-  ctx.fillStyle = ao;
-  ctx.fill();
-  ctx.restore();
-}
-
-/* 1. Fill current path with 3-stop glass body gradient */
-function glassFill(ctx, cx, cy, r, g) {
-  const gx = cx - r*0.28, gy = cy - r*0.32;
-  const grad = ctx.createRadialGradient(gx, gy, r*0.04, cx, cy, r*1.15);
-  grad.addColorStop(0,    g.core);
-  grad.addColorStop(0.45, g.mid);
-  grad.addColorStop(1,    g.edge);
-  ctx.fillStyle = grad;
-  ctx.fill();
-}
-
-/* 2. Outer Fresnel rim — wide, semi-transparent */
-function glassRimOuter(ctx, g, sw) {
-  ctx.strokeStyle = g.rimOuter;
-  ctx.lineWidth   = sw * 2.2;
-  ctx.stroke();
-}
-
-/* 3. Inner rim — thin bright line */
-function glassRimInner(ctx, g, sw) {
-  ctx.strokeStyle = g.rimInner;
-  ctx.lineWidth   = sw * 0.7;
-  ctx.stroke();
-}
-
-/* Combined rim helper: draw both rims, re-using the last path */
-function glassRim(ctx, g, sw) {
-  glassRimOuter(ctx, g, sw);
-  glassRimInner(ctx, g, sw);
-}
-
-/* 4. Frosted inner face — small central radial */
-function glassFrost(ctx, cx, cy, r, g) {
-  const frost = ctx.createRadialGradient(cx, cy, 0, cx, cy, r*0.65);
-  frost.addColorStop(0,   g.frost);
-  frost.addColorStop(1,   'rgba(255,255,255,0)');
-  ctx.fillStyle = frost;
-  ctx.fill();
-}
-
-/* 5. Primary specular highlight — sharp upper-left ellipse */
-function glassShine(ctx, bx, by, bw, bh, g) {
-  const sx = bx + bw*0.20, sy = by + bh*0.14;
-  const rw = bw*0.20,      rh = bh*0.11;
-  const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(rw,rh));
-  grad.addColorStop(0,   g.shine);
-  grad.addColorStop(0.5, g.shine.replace(/[\d.]+\)$/, '0.50)'));
-  grad.addColorStop(1,   'rgba(255,255,255,0)');
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(sx, sy, rw, rh, -0.4, 0, Math.PI*2);
-  ctx.fillStyle = grad;
-  ctx.fill();
-  ctx.restore();
-}
-
-/* 6. Caustic patch — softer, lower-right */
-function glassCaustic(ctx, bx, by, bw, bh, g) {
-  const cx = bx + bw*0.68, cy = by + bh*0.72;
-  const r  = Math.min(bw, bh) * 0.22;
-  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-  grad.addColorStop(0,   g.caustic);
-  grad.addColorStop(1,   'rgba(255,255,255,0)');
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, r*1.5, r*0.8, 0.3, 0, Math.PI*2);
-  ctx.fillStyle = grad;
-  ctx.fill();
-  ctx.restore();
-}
-
-/* Full-piece glass render for a closed path already defined:
-   Call this AFTER ctx.beginPath() + shape, BEFORE ctx.stroke() */
-function glassBody(ctx, cx, cy, r, bx, by, bw, bh, g, sw) {
-  glassFill(ctx, cx, cy, r, g);
-  glassRimOuter(ctx, g, sw);
-  glassFrost(ctx, cx, cy, r, g);
-  glassRimInner(ctx, g, sw);   // re-stroke with thin inner rim
-  glassShine(ctx, bx, by, bw, bh, g);
-  glassCaustic(ctx, bx, by, bw, bh, g);
-}
-
-/* Convenience: glass-filled circle */
-function glassDC(ctx, cx, cy, r, g, sw) {
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI*2);
-  glassBody(ctx, cx, cy, r, cx-r, cy-r, r*2, r*2, g, sw);
-}
-
-/* Convenience: glass-filled rounded rect */
-function glassRR(ctx, x, y, w, h, rad, g, sw) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, rad);
-  glassBody(ctx, x+w/2, y+h/2, Math.max(w,h)/2, x, y, w, h, g, sw);
-}
-
-/* ── Drop shadow (canvas shadow state, cleared after each element) ───────── */
-function glassShadow(ctx, blur, ox, oy, col) {
-  ctx.shadowColor   = col;
-  ctx.shadowBlur    = blur;
-  ctx.shadowOffsetX = ox;
-  ctx.shadowOffsetY = oy;
-}
-function clearShadow(ctx) {
-  ctx.shadowColor = 'transparent';
-  ctx.shadowBlur = ctx.shadowOffsetX = ctx.shadowOffsetY = 0;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   PIECE DEFINITIONS
-═══════════════════════════════════════════════════════════════════════════ */
-const PIECES = {
-
-  /* ╔══════════ PAWN ══════════╗ */
-  P(ctx, x, y, s, w) {
-    const g = glassColors(w), sw = s*0.038;
-    ctx.save();
-
-    // AO pool
-    glassAO(ctx, x+s*.5, y+s*.9, s*.32, s*.05, g);
-
-    // Base platform
-    glassShadow(ctx, s*.08, s*.02, s*.04, g.ao);
-    glassRR(ctx, x+s*.19, y+s*.80, s*.62, s*.11, s*.055, g, sw);
-    clearShadow(ctx);
-
-    // Waist trapezoid (body)
-    ctx.beginPath();
-    ctx.moveTo(x+s*.31, y+s*.54); ctx.lineTo(x+s*.69, y+s*.54);
-    ctx.lineTo(x+s*.74, y+s*.80); ctx.lineTo(x+s*.26, y+s*.80);
-    ctx.closePath();
-    glassBody(ctx, x+s*.50, y+s*.67, s*.24, x+s*.26, y+s*.54, s*.48, s*.26, g, sw);
-
-    // Neck
-    ctx.beginPath();
-    ctx.moveTo(x+s*.39, y+s*.41);
-    ctx.bezierCurveTo(x+s*.37, y+s*.33, x+s*.63, y+s*.33, x+s*.61, y+s*.41);
-    ctx.lineTo(x+s*.66, y+s*.54); ctx.lineTo(x+s*.34, y+s*.54);
-    ctx.closePath();
-    glassBody(ctx, x+s*.50, y+s*.47, s*.14, x+s*.34, y+s*.33, s*.32, s*.21, g, sw);
-
-    // Head ball
-    clearShadow(ctx);
-    glassDC(ctx, x+s*.50, y+s*.295, s*.165, g, sw);
-
-    ctx.restore();
+const PIECES={
+  P(ctx,x,y,s,w){
+    const f=w?'#F0EEE9':'#1E2028',sk=w?'#2a2d36':'#c8d4e8',sw=s*.045;
+    rr(ctx,x+s*.2,y+s*.8,s*.6,s*.1,s*.04,f,sk,sw);
+    ctx.beginPath();ctx.moveTo(x+s*.32,y+s*.55);ctx.lineTo(x+s*.68,y+s*.55);ctx.lineTo(x+s*.72,y+s*.8);ctx.lineTo(x+s*.28,y+s*.8);ctx.closePath();
+    ctx.fillStyle=f;ctx.fill();ctx.strokeStyle=sk;ctx.lineWidth=sw;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x+s*.4,y+s*.42);ctx.bezierCurveTo(x+s*.38,y+s*.34,x+s*.62,y+s*.34,x+s*.6,y+s*.42);ctx.lineTo(x+s*.65,y+s*.55);ctx.lineTo(x+s*.35,y+s*.55);ctx.closePath();
+    ctx.fillStyle=f;ctx.fill();ctx.strokeStyle=sk;ctx.lineWidth=sw;ctx.stroke();
+    dc(ctx,x+s*.5,y+s*.3,s*.155,f,sk,sw);
   },
-
-  /* ╔══════════ ROOK ══════════╗ */
-  R(ctx, x, y, s, w) {
-    const g = glassColors(w), sw = s*0.038;
-    ctx.save();
-
-    glassAO(ctx, x+s*.5, y+s*.91, s*.36, s*.055, g);
-
-    // Base
-    glassShadow(ctx, s*.08, s*.02, s*.04, g.ao);
-    glassRR(ctx, x+s*.14, y+s*.80, s*.72, s*.11, s*.055, g, sw);
-    clearShadow(ctx);
-
-    // Tower body
-    glassRR(ctx, x+s*.21, y+s*.30, s*.58, s*.52, s*.04, g, sw);
-
-    // Three merlons
-    [[s*.19,s*.10],[s*.41,s*.10],[s*.63,s*.10]].forEach(([mx,my]) => {
-      glassRR(ctx, x+mx, y+my, s*.18, s*.22, s*.04, g, sw);
-    });
-
-    // Merlon connector bar
-    glassRR(ctx, x+s*.19, y+s*.28, s*.62, s*.055, s*.02, g, sw);
-
-    // Window slot (engraved look — dark ellipse)
-    ctx.beginPath();
-    ctx.ellipse(x+s*.50, y+s*.52, s*.14, s*.10, 0, 0, Math.PI*2);
-    ctx.fillStyle = g.ao.replace(/[\d.]+\)$/, '0.35)');
-    ctx.fill();
-    // Window ring
-    ctx.strokeStyle = g.rimInner; ctx.lineWidth = sw*0.6; ctx.stroke();
-
-    // Horizontal shelf line
-    ctx.beginPath();
-    ctx.moveTo(x+s*.25, y+s*.56); ctx.lineTo(x+s*.75, y+s*.56);
-    ctx.strokeStyle = g.detail; ctx.lineWidth = s*.04; ctx.lineCap='round'; ctx.stroke();
-
-    ctx.restore();
+  R(ctx,x,y,s,w){
+    const f=w?'#F0EEE9':'#1E2028',sk=w?'#2a2d36':'#c8d4e8',sw=s*.045;
+    rr(ctx,x+s*.15,y+s*.8,s*.7,s*.1,s*.04,f,sk,sw);
+    rr(ctx,x+s*.22,y+s*.32,s*.56,s*.5,s*.03,f,sk,sw);
+    [[.2,.12,.16,.2],[.42,.12,.16,.2],[.64,.12,.16,.2]].forEach(([bx,by,bw,bh])=>rr(ctx,x+s*bx,y+s*by,s*bw,s*bh,s*.03,f,sk,sw));
+    rr(ctx,x+s*.2,y+s*.28,s*.6,s*.06,0,f,sk,sw);
+    ctx.beginPath();ctx.moveTo(x+s*.26,y+s*.56);ctx.lineTo(x+s*.74,y+s*.56);
+    ctx.strokeStyle=w?'#4A6FA5':'#00e5ff';ctx.lineWidth=s*.05;ctx.lineCap='round';ctx.stroke();
   },
-
-  /* ╔══════════ KNIGHT ════════╗ */
-  N(ctx, x, y, s, w) {
-    const g = glassColors(w), sw = s*0.038;
-    ctx.save();
-
-    glassAO(ctx, x+s*.5, y+s*.91, s*.36, s*.055, g);
-
-    // Base
-    glassShadow(ctx, s*.08, s*.02, s*.04, g.ao);
-    glassRR(ctx, x+s*.14, y+s*.80, s*.72, s*.11, s*.055, g, sw);
-    clearShadow(ctx);
-
-    // Neck block
-    glassRR(ctx, x+s*.29, y+s*.59, s*.38, s*.23, s*.05, g, sw);
-
-    // Head — refined horse profile
-    ctx.beginPath();
-    ctx.moveTo(x+s*.34, y+s*.60);
-    // jaw
-    ctx.bezierCurveTo(x+s*.26, y+s*.50, x+s*.18, y+s*.38, x+s*.22, y+s*.21);
-    // forehead top
-    ctx.bezierCurveTo(x+s*.24, y+s*.10, x+s*.40, y+s*.06, x+s*.57, y+s*.09);
-    // poll (top of head)
-    ctx.bezierCurveTo(x+s*.74, y+s*.11, x+s*.78, y+s*.22, x+s*.74, y+s*.31);
-    // cheek
-    ctx.bezierCurveTo(x+s*.80, y+s*.34, x+s*.82, y+s*.43, x+s*.74, y+s*.47);
-    // muzzle back
-    ctx.bezierCurveTo(x+s*.67, y+s*.51, x+s*.63, y+s*.57, x+s*.65, y+s*.60);
-    ctx.lineTo(x+s*.34, y+s*.60);
-    ctx.closePath();
-    glassBody(ctx, x+s*.50, y+s*.34, s*.30, x+s*.18, y+s*.06, s*.64, s*.54, g, sw);
-
-    clearShadow(ctx);
-
-    // Ear
-    ctx.beginPath();
-    ctx.moveTo(x+s*.54, y+s*.09);
-    ctx.lineTo(x+s*.60, y+s*.02);
-    ctx.lineTo(x+s*.66, y+s*.09);
-    ctx.closePath();
-    glassFill(ctx, x+s*.60, y+s*.06, s*.07, g);
-    glassRim(ctx, g, sw*0.8);
-
-    // Eye socket (dark hollow)
-    ctx.beginPath();
-    ctx.ellipse(x+s*.56, y+s*.19, s*.055, s*.042, -0.3, 0, Math.PI*2);
-    ctx.fillStyle = g.ao.replace(/[\d.]+\)$/, '0.50)');
-    ctx.fill();
-    // Iris
-    ctx.beginPath();
-    ctx.arc(x+s*.56, y+s*.19, s*.028, 0, Math.PI*2);
-    ctx.fillStyle = g.eye; ctx.fill();
-    // Pupil
-    ctx.beginPath();
-    ctx.arc(x+s*.56, y+s*.18, s*.012, 0, Math.PI*2);
-    ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fill();
-    // Eye catch light
-    ctx.beginPath();
-    ctx.arc(x+s*.54, y+s*.17, s*.006, 0, Math.PI*2);
-    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
-
-    // Nostril
-    ctx.beginPath();
-    ctx.ellipse(x+s*.30, y+s*.32, s*.030, s*.020, -0.5, 0, Math.PI*2);
-    ctx.fillStyle = g.nostril; ctx.fill();
-
-    // Mane strands (3 bezier strokes)
-    [[s*.56,s*.09,s*.62,s*.19,s*.66,s*.30,s*.70,s*.42],
-     [s*.52,s*.09,s*.57,s*.20,s*.60,s*.31,s*.63,s*.43],
-     [s*.48,s*.10,s*.52,s*.21,s*.54,s*.32,s*.56,s*.44]].forEach(([x0,y0,x1,y1,x2,y2,x3,y3])=>{
-      ctx.beginPath();
-      ctx.moveTo(x+x0,y+y0);
-      ctx.bezierCurveTo(x+x1,y+y1,x+x2,y+y2,x+x3,y+y3);
-      ctx.strokeStyle=g.rimInner; ctx.lineWidth=s*.028; ctx.lineCap='round'; ctx.stroke();
-    });
-
-    // Bridle line
-    ctx.beginPath();
-    ctx.moveTo(x+s*.26, y+s*.38);
-    ctx.bezierCurveTo(x+s*.36, y+s*.34, x+s*.46, y+s*.36, x+s*.50, y+s*.42);
-    ctx.strokeStyle = g.detail; ctx.lineWidth = s*.022; ctx.lineCap='round'; ctx.stroke();
-
-    ctx.restore();
+  N(ctx,x,y,s,w){
+    const f=w?'#F0EEE9':'#1E2028',sk=w?'#2a2d36':'#c8d4e8',sw=s*.045;
+    rr(ctx,x+s*.15,y+s*.8,s*.7,s*.1,s*.04,f,sk,sw);
+    rr(ctx,x+s*.3,y+s*.6,s*.36,s*.22,s*.04,f,sk,sw);
+    ctx.beginPath();ctx.moveTo(x+s*.35,y+s*.6);ctx.bezierCurveTo(x+s*.28,y+s*.48,x+s*.2,y+s*.36,x+s*.26,y+s*.2);ctx.bezierCurveTo(x+s*.28,y+s*.12,x+s*.42,y+s*.08,x+s*.56,y+s*.1);ctx.bezierCurveTo(x+s*.72,y+s*.12,x+s*.76,y+s*.24,x+s*.72,y+s*.32);ctx.bezierCurveTo(x+s*.78,y+s*.35,x+s*.8,y+s*.44,x+s*.72,y+s*.48);ctx.bezierCurveTo(x+s*.65,y+s*.52,x+s*.62,y+s*.58,x+s*.64,y+s*.6);ctx.lineTo(x+s*.35,y+s*.6);ctx.closePath();
+    ctx.fillStyle=f;ctx.fill();ctx.strokeStyle=sk;ctx.lineWidth=sw;ctx.stroke();
+    dc(ctx,x+s*.34,y+s*.3,s*.038,sk,null,0);
+    dc(ctx,x+s*.54,y+s*.18,s*.04,w?'#4A6FA5':'#00e5ff',null,0);
+    ctx.beginPath();ctx.moveTo(x+s*.54,y+s*.1);ctx.bezierCurveTo(x+s*.6,y+s*.2,x+s*.66,y+s*.28,x+s*.7,y+s*.4);ctx.strokeStyle=sk;ctx.lineWidth=s*.055;ctx.lineCap='round';ctx.stroke();
   },
-
-  /* ╔══════════ BISHOP ════════╗ */
-  B(ctx, x, y, s, w) {
-    const g = glassColors(w), sw = s*0.038;
-    ctx.save();
-
-    glassAO(ctx, x+s*.5, y+s*.91, s*.34, s*.052, g);
-
-    // Base
-    glassShadow(ctx, s*.08, s*.02, s*.04, g.ao);
-    glassRR(ctx, x+s*.17, y+s*.80, s*.66, s*.11, s*.055, g, sw);
-    clearShadow(ctx);
-
-    // Collar disk
-    ctx.beginPath();
-    ctx.ellipse(x+s*.50, y+s*.73, s*.27, s*.075, 0, 0, Math.PI*2);
-    glassBody(ctx, x+s*.50, y+s*.73, s*.27, x+s*.23, y+s*.655, s*.54, s*.15, g, sw);
-
-    // Tapered body — mitred shape
-    ctx.beginPath();
-    ctx.moveTo(x+s*.50, y+s*.155);
-    ctx.bezierCurveTo(x+s*.24, y+s*.28, x+s*.20, y+s*.56, x+s*.27, y+s*.67);
-    ctx.bezierCurveTo(x+s*.33, y+s*.74, x+s*.67, y+s*.74, x+s*.73, y+s*.67);
-    ctx.bezierCurveTo(x+s*.80, y+s*.56, x+s*.76, y+s*.28, x+s*.50, y+s*.155);
-    ctx.closePath();
-    glassBody(ctx, x+s*.50, y+s*.44, s*.30, x+s*.20, y+s*.155, s*.60, s*.585, g, sw);
-
-    // Band (equator line)
-    ctx.beginPath();
-    ctx.moveTo(x+s*.29, y+s*.52);
-    ctx.bezierCurveTo(x+s*.37, y+s*.495, x+s*.63, y+s*.495, x+s*.71, y+s*.52);
-    ctx.strokeStyle = g.detail; ctx.lineWidth = s*.048; ctx.lineCap='round'; ctx.stroke();
-
-    // Finial ball
-    glassDC(ctx, x+s*.50, y+s*.135, s*.105, g, sw);
-    // Pin
-    glassDC(ctx, x+s*.50, y+s*.058, s*.050, g, sw);
-
-    ctx.restore();
+  B(ctx,x,y,s,w){
+    const f=w?'#F0EEE9':'#1E2028',sk=w?'#2a2d36':'#c8d4e8',sw=s*.045;
+    rr(ctx,x+s*.18,y+s*.8,s*.64,s*.1,s*.04,f,sk,sw);
+    ctx.beginPath();ctx.ellipse(x+s*.5,y+s*.74,s*.26,s*.07,0,0,Math.PI*2);ctx.fillStyle=f;ctx.fill();ctx.strokeStyle=sk;ctx.lineWidth=sw;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x+s*.5,y+s*.17);ctx.bezierCurveTo(x+s*.26,y+s*.3,x+s*.22,y+s*.58,x+s*.28,y+s*.68);ctx.bezierCurveTo(x+s*.34,y+s*.74,x+s*.66,y+s*.74,x+s*.72,y+s*.68);ctx.bezierCurveTo(x+s*.78,y+s*.58,x+s*.74,y+s*.3,x+s*.5,y+s*.17);ctx.closePath();
+    ctx.fillStyle=f;ctx.fill();ctx.strokeStyle=sk;ctx.lineWidth=sw;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x+s*.3,y+s*.52);ctx.bezierCurveTo(x+s*.38,y+s*.5,x+s*.62,y+s*.5,x+s*.7,y+s*.52);ctx.strokeStyle=w?'#4A6FA5':'#00e5ff';ctx.lineWidth=s*.055;ctx.lineCap='round';ctx.stroke();
+    dc(ctx,x+s*.5,y+s*.15,s*.1,f,sk,sw);dc(ctx,x+s*.5,y+s*.07,s*.05,f,sk,sw);
   },
-
-  /* ╔══════════ QUEEN ═════════╗ */
-  Q(ctx, x, y, s, w) {
-    const g = glassColors(w), sw = s*0.038;
-    ctx.save();
-
-    glassAO(ctx, x+s*.5, y+s*.91, s*.38, s*.058, g);
-
-    // Base
-    glassShadow(ctx, s*.08, s*.02, s*.04, g.ao);
-    glassRR(ctx, x+s*.13, y+s*.80, s*.74, s*.11, s*.055, g, sw);
-    clearShadow(ctx);
-
-    // Base disk
-    ctx.beginPath();
-    ctx.ellipse(x+s*.50, y+s*.74, s*.31, s*.082, 0, 0, Math.PI*2);
-    glassBody(ctx, x+s*.50, y+s*.74, s*.31, x+s*.19, y+s*.658, s*.62, s*.164, g, sw);
-
-    // Skirt / body
-    ctx.beginPath();
-    ctx.moveTo(x+s*.25, y+s*.68);
-    ctx.bezierCurveTo(x+s*.21, y+s*.50, x+s*.25, y+s*.33, x+s*.37, y+s*.27);
-    ctx.bezierCurveTo(x+s*.43, y+s*.245, x+s*.57, y+s*.245, x+s*.63, y+s*.27);
-    ctx.bezierCurveTo(x+s*.75, y+s*.33, x+s*.79, y+s*.50, x+s*.75, y+s*.68);
-    ctx.closePath();
-    glassBody(ctx, x+s*.50, y+s*.46, s*.30, x+s*.21, y+s*.245, s*.58, s*.435, g, sw);
-
-    // Collar ring
-    ctx.beginPath();
-    ctx.roundRect(x+s*.23, y+s*.50, s*.54, s*.125, s*.04);
-    glassBody(ctx, x+s*.50, y+s*.5625, s*.27, x+s*.23, y+s*.50, s*.54, s*.125, g, sw);
-
-    // Five crown orbs — centre, two inner, two outer
-    const orbs = [
-      [s*.50,s*.250,s*.082],  // centre (tallest)
-      [s*.29,s*.340,s*.072],  // inner left
-      [s*.71,s*.340,s*.072],  // inner right
-      [s*.155,s*.185,s*.065], // outer left
-      [s*.845,s*.185,s*.065], // outer right
-    ];
-    orbs.forEach(([ox,oy,or]) => glassDC(ctx, x+ox, y+oy, or, g, sw));
-
-    // Crown stems connecting orbs to collar
-    orbs.forEach(([ox,oy,or]) => {
-      ctx.beginPath();
-      ctx.moveTo(x+ox, y+oy+or*0.8);
-      ctx.lineTo(x+ox, y+s*.50);
-      ctx.strokeStyle=g.rimInner; ctx.lineWidth=s*.022; ctx.lineCap='round'; ctx.stroke();
-    });
-
-    // Waist accent
-    ctx.beginPath();
-    ctx.moveTo(x+s*.25, y+s*.625); ctx.lineTo(x+s*.75, y+s*.625);
-    ctx.strokeStyle=g.detail; ctx.lineWidth=s*.042; ctx.lineCap='round'; ctx.stroke();
-
-    ctx.restore();
+  Q(ctx,x,y,s,w){
+    const f=w?'#F0EEE9':'#1E2028',sk=w?'#2a2d36':'#c8d4e8',sw=s*.045;
+    rr(ctx,x+s*.14,y+s*.8,s*.72,s*.1,s*.04,f,sk,sw);
+    ctx.beginPath();ctx.ellipse(x+s*.5,y+s*.74,s*.3,s*.08,0,0,Math.PI*2);ctx.fillStyle=f;ctx.fill();ctx.strokeStyle=sk;ctx.lineWidth=sw;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x+s*.26,y+s*.68);ctx.bezierCurveTo(x+s*.22,y+s*.5,x+s*.26,y+s*.35,x+s*.38,y+s*.29);ctx.bezierCurveTo(x+s*.44,y+s*.26,x+s*.56,y+s*.26,x+s*.62,y+s*.29);ctx.bezierCurveTo(x+s*.74,y+s*.35,x+s*.78,y+s*.5,x+s*.74,y+s*.68);ctx.closePath();
+    ctx.fillStyle=f;ctx.fill();ctx.strokeStyle=sk;ctx.lineWidth=sw;ctx.stroke();
+    rr(ctx,x+s*.24,y+s*.5,s*.52,s*.12,s*.04,f,sk,sw);
+    [[.5,.27],[.28,.38],[.16,.2],[.72,.38],[.84,.2]].forEach(([px,py])=>dc(ctx,x+s*px,y+s*py,s*.078,f,sk,sw));
+    ctx.beginPath();ctx.moveTo(x+s*.26,y+s*.62);ctx.lineTo(x+s*.74,y+s*.62);ctx.strokeStyle=w?'#4A6FA5':'#00e5ff';ctx.lineWidth=s*.05;ctx.lineCap='round';ctx.stroke();
   },
-
-  /* ╔══════════ KING ══════════╗ */
-  K(ctx, x, y, s, w) {
-    const g = glassColors(w), sw = s*0.038;
-    ctx.save();
-
-    glassAO(ctx, x+s*.5, y+s*.91, s*.38, s*.058, g);
-
-    // Base
-    glassShadow(ctx, s*.08, s*.02, s*.04, g.ao);
-    glassRR(ctx, x+s*.13, y+s*.80, s*.74, s*.11, s*.055, g, sw);
-    clearShadow(ctx);
-
-    // Base disk
-    ctx.beginPath();
-    ctx.ellipse(x+s*.50, y+s*.74, s*.31, s*.082, 0, 0, Math.PI*2);
-    glassBody(ctx, x+s*.50, y+s*.74, s*.31, x+s*.19, y+s*.658, s*.62, s*.164, g, sw);
-
-    // Body — slightly wider than queen, more regal barrel shape
-    ctx.beginPath();
-    ctx.moveTo(x+s*.25, y+s*.68);
-    ctx.bezierCurveTo(x+s*.19, y+s*.50, x+s*.23, y+s*.34, x+s*.37, y+s*.28);
-    ctx.bezierCurveTo(x+s*.43, y+s*.255, x+s*.57, y+s*.255, x+s*.63, y+s*.28);
-    ctx.bezierCurveTo(x+s*.77, y+s*.34, x+s*.81, y+s*.50, x+s*.75, y+s*.68);
-    ctx.closePath();
-    glassBody(ctx, x+s*.50, y+s*.46, s*.31, x+s*.19, y+s*.255, s*.62, s*.425, g, sw);
-
-    // Collar band
-    ctx.beginPath();
-    ctx.roundRect(x+s*.23, y+s*.505, s*.54, s*.125, s*.04);
-    glassBody(ctx, x+s*.50, y+s*.5675, s*.27, x+s*.23, y+s*.505, s*.54, s*.125, g, sw);
-
-    // Crown band just above collar
-    ctx.beginPath();
-    ctx.roundRect(x+s*.26, y+s*.390, s*.48, s*.08, s*.03);
-    glassBody(ctx, x+s*.50, y+s*.430, s*.24, x+s*.26, y+s*.390, s*.48, s*.08, g, sw);
-
-    // Waist accent line
-    ctx.beginPath();
-    ctx.moveTo(x+s*.25, y+s*.630); ctx.lineTo(x+s*.75, y+s*.630);
-    ctx.strokeStyle=g.detail; ctx.lineWidth=s*.042; ctx.lineCap='round'; ctx.stroke();
-
-    // Cross — vertical bar
-    ctx.beginPath();
-    ctx.roundRect(x+s*.455, y+s*.060, s*.090, s*.320, s*.045);
-    glassBody(ctx, x+s*.50, y+s*.220, s*.16, x+s*.455, y+s*.060, s*.090, s*.320, g, sw*0.9);
-
-    // Cross — horizontal bar
-    ctx.beginPath();
-    ctx.roundRect(x+s*.325, y+s*.135, s*.350, s*.090, s*.045);
-    glassBody(ctx, x+s*.50, y+s*.180, s*.175, x+s*.325, y+s*.135, s*.350, s*.090, g, sw*0.9);
-
-    // Extra shine on cross centre
-    glassShine(ctx, x+s*.325, y+s*.060, s*.350, s*.320, g);
-
-    ctx.restore();
+  K(ctx,x,y,s,w){
+    const f=w?'#F0EEE9':'#1E2028',sk=w?'#2a2d36':'#c8d4e8',sw=s*.045;
+    rr(ctx,x+s*.14,y+s*.8,s*.72,s*.1,s*.04,f,sk,sw);
+    ctx.beginPath();ctx.ellipse(x+s*.5,y+s*.74,s*.3,s*.08,0,0,Math.PI*2);ctx.fillStyle=f;ctx.fill();ctx.strokeStyle=sk;ctx.lineWidth=sw;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x+s*.26,y+s*.68);ctx.bezierCurveTo(x+s*.2,y+s*.5,x+s*.24,y+s*.36,x+s*.38,y+s*.3);ctx.bezierCurveTo(x+s*.44,y+s*.27,x+s*.56,y+s*.27,x+s*.62,y+s*.3);ctx.bezierCurveTo(x+s*.76,y+s*.36,x+s*.8,y+s*.5,x+s*.74,y+s*.68);ctx.closePath();
+    ctx.fillStyle=f;ctx.fill();ctx.strokeStyle=sk;ctx.lineWidth=sw;ctx.stroke();
+    rr(ctx,x+s*.24,y+s*.5,s*.52,s*.11,s*.04,f,sk,sw);
+    rr(ctx,x+s*.46,y+s*.07,s*.08,s*.28,s*.04,f,sk,sw);
+    rr(ctx,x+s*.34,y+s*.13,s*.32,s*.08,s*.04,f,sk,sw);
+    ctx.beginPath();ctx.moveTo(x+s*.26,y+s*.61);ctx.lineTo(x+s*.74,y+s*.61);ctx.strokeStyle=w?'#4A6FA5':'#00e5ff';ctx.lineWidth=s*.05;ctx.lineCap='round';ctx.stroke();
   },
 };
 
@@ -1243,20 +840,54 @@ function stopDrawPoll(){
   if(drawPollInterval){clearInterval(drawPollInterval);drawPollInterval=null;}
 }
 
+/* resizeBoard: computes SZ from actual layout, never from zero-width elements.
+   Called by: ResizeObserver (primary), window resize, flipBoard.
+   The ResizeObserver fires as soon as #board-wrap gets a non-zero contentRect,
+   which is guaranteed to happen after showScreen() paints the flex layout. */
 function resizeBoard(){
-  const hdr = document.querySelector('.game-hdr');
-  const specBar = document.getElementById('spectator-bar');
-  const headerH = hdr ? hdr.offsetHeight : 56;
-  const specH = (specBar && specBar.style.display!=='none') ? specBar.offsetHeight : 0;
-  // 80px = two cap-rows + gaps
-  const availH = window.innerHeight - headerH - specH - 80;
-  const boardColEl = wrap.parentElement;
-  const availW = boardColEl ? boardColEl.getBoundingClientRect().width - 32 : window.innerWidth - 310;
-  SZ = Math.max(Math.floor(Math.min(availH, availW, 820)), 260);
-  SQ = SZ/8;
-  mainC.width=dragC.width=SZ;mainC.height=dragC.height=SZ;
-  mainC.style.width=dragC.style.width=SZ+'px';mainC.style.height=dragC.style.height=SZ+'px';
+  // Measure via the wrap element's own contentRect if possible,
+  // else use viewport arithmetic as the fallback.
+  const wrapRect  = wrap.getBoundingClientRect();
+  const hdr       = document.querySelector('.game-hdr');
+  const specBar   = document.getElementById('spectator-bar');
+  const headerH   = hdr     ? hdr.offsetHeight : 56;
+  const specH     = (specBar && specBar.style.display!=='none') ? specBar.offsetHeight : 0;
+  const availH    = window.innerHeight - headerH - specH - 80;
+
+  let availW;
+  if (wrapRect.width > 60) {
+    // wrap already has layout — use its own width (most accurate)
+    availW = wrapRect.width;
+  } else {
+    // wrap not yet laid out — compute from viewport minus sidebar
+    const sideW = 280;
+    availW = window.innerWidth - sideW - 48;
+  }
+
+  const newSZ = Math.max(Math.floor(Math.min(availH, availW, 820)), 260);
+  if (newSZ === SZ) { render(); return; } // no size change, just re-render
+  SZ = newSZ;
+  SQ = SZ / 8;
+  mainC.width  = dragC.width  = SZ;
+  mainC.height = dragC.height = SZ;
+  mainC.style.width  = dragC.style.width  = SZ + 'px';
+  mainC.style.height = dragC.style.height = SZ + 'px';
   render();
+}
+
+/* ResizeObserver: fires the moment #board-wrap gets a non-zero painted size.
+   This is the most reliable way to trigger resizeBoard() after showScreen(). */
+let _boardRO = null;
+function attachBoardObserver() {
+  if (_boardRO) return;
+  if (!window.ResizeObserver) return; // not supported (<1% of browsers)
+  _boardRO = new ResizeObserver(entries => {
+    for (const entry of entries) {
+      const w = entry.contentRect.width;
+      if (w > 60) { resizeBoard(); }
+    }
+  });
+  _boardRO.observe(wrap);
 }
 
 /* Convert square name <-> col/row accounting for board flip */
@@ -1710,8 +1341,15 @@ function launchGame(whiteName,blackName,roomLabel){
   initClocks();
   if(roomParams&&myRole!=='spectator')startDrawPoll();
   showScreen('screen-game');
-  resizeBoard();
   refreshGameUI();
+  // Attach ResizeObserver AFTER showScreen so it fires when wrap gets its size.
+  // Also attempt an immediate resize in case layout was already computed.
+  attachBoardObserver();
+  resizeBoard();
+  // Belt-and-suspenders: also try after a short delay for slow/mobile browsers
+  setTimeout(() => { if(SZ < 60) resizeBoard(); }, 50);
+  setTimeout(() => { if(SZ < 60) resizeBoard(); }, 200);
+  setTimeout(() => { if(SZ < 60) resizeBoard(); }, 500);
 }
 
 function updateCapturedLabels(){
@@ -2298,18 +1936,18 @@ function rvRenderBoard(idx) {
       const sq = String.fromCharCode(97+fc) + (8-fr);
       const px = col*rvSQ, py = row*rvSQ;
 
-      rvCtx.fillStyle = light ? '#E8D5B0' : '#7B4A2D';
+      rvCtx.fillStyle = light ? '#D4DCF0' : '#4A6FA5';
       rvCtx.fillRect(px, py, rvSQ, rvSQ);
 
       // Last-move highlight
       if (lastMv && (sq===lastMv.from||sq===lastMv.to)) {
-        rvCtx.fillStyle = 'rgba(255,200,60,0.32)';
+        rvCtx.fillStyle = 'rgba(240,208,64,0.35)';
         rvCtx.fillRect(px, py, rvSQ, rvSQ);
       }
 
       // Coordinates
       rvCtx.font = `600 ${rvSQ*.13}px Inter,sans-serif`;
-      rvCtx.fillStyle = light ? '#8B6343' : '#C8A87A';
+      rvCtx.fillStyle = light ? '#4A6FA5' : '#D4DCF0';
       if (col===0) { rvCtx.textAlign='left'; rvCtx.fillText(rvFlipped?fr+1:8-fr, px+rvSQ*.05, py+rvSQ*.2); }
       if (row===7) { rvCtx.textAlign='right'; rvCtx.fillText(String.fromCharCode(rvFlipped?104-fc:97+fc), px+rvSQ*.96, py+rvSQ*.96); }
       rvCtx.textAlign='left';
@@ -2354,8 +1992,8 @@ function drawArrow(uciMove) {
 
   ctx.save();
   ctx.globalAlpha = 0.82;
-  ctx.strokeStyle = '#F5C842';
-  ctx.fillStyle   = '#F5C842';
+  ctx.strokeStyle = '#00e5ff';
+  ctx.fillStyle   = '#00e5ff';
   ctx.lineWidth   = lineW;
   ctx.lineCap     = 'round';
 
