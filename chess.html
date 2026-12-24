@@ -7,6 +7,9 @@
 <script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"></script>
 <!-- Stockfish WASM – strongest freely available chess engine, runs in-browser -->
 <script src="https://cdn.jsdelivr.net/npm/stockfish@16.0.0/src/stockfish-nnue-16.js"></script>
+<!-- Firebase (compat SDK – works without a bundler in a single HTML file) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
 <style>
@@ -217,6 +220,18 @@ canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 0 0 1px #2
 .spin{width:32px;height:32px;border:3px solid var(--border2);border-top-color:var(--cyan);border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:860px){.rv-body{flex-direction:column}.rv-panel{width:100%;border-left:none;border-top:1px solid var(--border);max-height:300px}}
+
+/* ═══════════ ONLINE DUEL / TOAST ═══════════ */
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(16px);background:var(--surface2);border:1px solid var(--border2);color:var(--text);padding:11px 20px;border-radius:10px;font-size:.85rem;z-index:300;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:90vw;text-align:center;line-height:1.4}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.show.err{border-color:var(--red);color:var(--red)}
+.inline-msg{display:none;border-radius:8px;padding:10px 14px;font-size:.83rem;line-height:1.5;margin-top:14px}
+.inline-msg.show{display:block}
+.inline-msg.err{background:var(--red-dim);border:1px solid #ff475555;color:var(--red)}
+.code-input{font-family:'JetBrains Mono',monospace;font-size:1.7rem;letter-spacing:.32em;text-align:center;padding:14px}
+.room-code{font-family:'JetBrains Mono',monospace;font-size:2.6rem;font-weight:700;letter-spacing:.18em;color:var(--cyan);text-shadow:0 0 24px var(--cyan-mid)}
+.wait-row{display:flex;align-items:center;justify-content:center;gap:12px;color:var(--text2);font-size:.92rem}
+.wait-row .spin{width:22px;height:22px;border-width:2px}
 </style>
 </head>
 <body>
@@ -229,10 +244,10 @@ canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 0 0 1px #2
     <p>Competitive Chess Platform</p>
   </div>
   <div class="mode-grid">
-    <div class="mode-card" onclick="showScreen('screen-duel-setup')">
+    <div class="mode-card" onclick="showScreen('screen-duel-devices')">
       <div class="mode-icon">&#9876;&#65039;</div>
       <h3>1v1 Duel</h3>
-      <p>Face off against a friend on the same device. Classic head-to-head chess with full move history.</p>
+      <p>Face off against a friend, on one device or on two separate devices. Classic head-to-head chess with full move history.</p>
       <div class="mode-tag"><span class="badge badge-cyan">2 Players</span></div>
     </div>
     <div class="mode-card" onclick="showScreen('screen-tournament-setup')">
@@ -248,7 +263,7 @@ canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 0 0 1px #2
 <!-- ===== DUEL SETUP ===== -->
 <div id="screen-duel-setup" class="screen">
   <div class="screen-nav">
-    <button class="btn btn-ghost btn-sm btn-icon" onclick="showScreen('screen-home')">&larr;</button>
+    <button class="btn btn-ghost btn-sm btn-icon" onclick="showScreen('screen-duel-devices')">&larr;</button>
     <span class="nav-title">1v1 Duel Setup</span>
   </div>
   <div class="screen-body" style="display:flex;align-items:center;justify-content:center">
@@ -263,6 +278,125 @@ canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 0 0 1px #2
           <div class="tc-grid" id="duel-tc-grid"></div>
         </div>
         <button class="btn btn-cyan" style="margin-top:8px;width:100%" onclick="startDuel()">Start Match</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== DUEL: HOW MANY DEVICES? ===== -->
+<div id="screen-duel-devices" class="screen">
+  <div class="screen-nav">
+    <button class="btn btn-ghost btn-sm btn-icon" onclick="showScreen('screen-home')">&larr;</button>
+    <span class="nav-title">1v1 Duel</span>
+  </div>
+  <div class="screen-body" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px">
+    <div style="text-align:center">
+      <h2 class="display" style="font-size:1.7rem;margin-bottom:8px">On how many devices would you like to play the game?</h2>
+      <p style="color:var(--text2);font-size:.88rem">Choose how you and your opponent will connect.</p>
+    </div>
+    <div class="mode-grid">
+      <div class="mode-card" onclick="showScreen('screen-duel-setup')">
+        <div class="mode-icon">&#128241;</div>
+        <h3>Same device</h3>
+        <p>Share one screen and take turns. Enter both names and start playing.</p>
+      </div>
+      <div class="mode-card" onclick="showScreen('screen-online-choice')">
+        <div class="mode-icon">&#127760;</div>
+        <h3>Separate devices</h3>
+        <p>Each player uses their own device and meets in an online room using a room code.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ONLINE DUEL: CREATE OR JOIN ===== -->
+<div id="screen-online-choice" class="screen">
+  <div class="screen-nav">
+    <button class="btn btn-ghost btn-sm btn-icon" onclick="showScreen('screen-duel-devices')">&larr;</button>
+    <span class="nav-title">Play on Separate Devices</span>
+  </div>
+  <div class="screen-body" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px">
+    <div style="text-align:center">
+      <h2 class="display" style="font-size:1.7rem;margin-bottom:8px">Create a room or join one?</h2>
+      <p style="color:var(--text2);font-size:.88rem">One player creates a room and shares the code. The other player joins with it.</p>
+    </div>
+    <div class="mode-grid">
+      <div class="mode-card" onclick="chooseOnlineMode('create')">
+        <div class="mode-icon">&#10133;</div>
+        <h3>Create room</h3>
+        <p>Get an 8-digit room code and wait for your opponent to join.</p>
+      </div>
+      <div class="mode-card" onclick="chooseOnlineMode('join')">
+        <div class="mode-icon">&#128269;</div>
+        <h3>Join / search room</h3>
+        <p>Have a room code from a friend? Enter it to ask the host to let you in.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ONLINE DUEL: ENTER NAME ===== -->
+<div id="screen-online-name" class="screen">
+  <div class="screen-nav">
+    <button class="btn btn-ghost btn-sm btn-icon" onclick="showScreen('screen-online-choice')">&larr;</button>
+    <span class="nav-title" id="online-name-title">Your Name</span>
+  </div>
+  <div class="screen-body" style="display:flex;align-items:center;justify-content:center">
+    <div class="card" style="max-width:480px;width:100%">
+      <h2 class="display" style="font-size:1.4rem;margin-bottom:4px">What's your name?</h2>
+      <p id="online-name-sub" style="color:var(--text2);font-size:.85rem;margin-bottom:22px"></p>
+      <div class="label" style="margin-bottom:6px">Your name</div>
+      <input type="text" id="online-name" placeholder="Enter your name" maxlength="20" autocomplete="off"
+             oninput="onOnlineNameInput()" onkeydown="if(event.key==='Enter'){submitOnlineName()}"/>
+      <div id="online-tc-wrap" style="margin-top:18px">
+        <div class="label" style="margin-bottom:10px">&#9201; Time Control</div>
+        <div class="tc-grid" id="online-tc-grid"></div>
+      </div>
+      <div id="online-name-error" class="inline-msg" role="alert"></div>
+      <button id="online-name-btn" class="btn btn-cyan" style="width:100%;margin-top:18px" disabled onclick="submitOnlineName()">Continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ONLINE DUEL: HOST WAITING ROOM ===== -->
+<div id="screen-online-wait" class="screen">
+  <div class="screen-nav">
+    <button class="btn btn-ghost btn-sm btn-icon" onclick="cancelRoom()">&larr;</button>
+    <span class="nav-title">Your Room</span>
+  </div>
+  <div class="screen-body" style="display:flex;align-items:center;justify-content:center">
+    <div class="card" style="max-width:480px;width:100%;text-align:center">
+      <div class="label" style="margin-bottom:10px">Room code</div>
+      <div class="room-code" id="room-code-display">0000 0000</div>
+      <button class="btn btn-outline btn-sm" id="copy-code-btn" style="margin:14px auto 0" onclick="copyRoomCode()">Copy code</button>
+      <p style="color:var(--text2);font-size:.85rem;margin:18px 0 22px;line-height:1.6">Share this code with your opponent. They can enter it under <strong>Join / search room</strong>.</p>
+      <div class="wait-row"><div class="spin"></div><span>Waiting for an opponent to join&hellip;</span></div>
+      <div id="wait-info" class="label" style="margin-top:20px"></div>
+      <button class="btn btn-red btn-sm" style="margin-top:22px" onclick="cancelRoom()">Cancel room</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ONLINE DUEL: JOIN A ROOM ===== -->
+<div id="screen-online-join" class="screen">
+  <div class="screen-nav">
+    <button class="btn btn-ghost btn-sm btn-icon" onclick="leaveJoinScreen()">&larr;</button>
+    <span class="nav-title">Join a Room</span>
+  </div>
+  <div class="screen-body" style="display:flex;align-items:center;justify-content:center">
+    <div class="card" style="max-width:480px;width:100%">
+      <div id="join-form">
+        <h2 class="display" style="font-size:1.4rem;margin-bottom:4px">Enter the room code</h2>
+        <p style="color:var(--text2);font-size:.85rem;margin-bottom:22px">Ask the host for their 8-digit room code.</p>
+        <input type="text" id="join-code" class="code-input" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="12345678"
+               oninput="onJoinCodeInput()" onkeydown="if(event.key==='Enter'){submitJoinCode()}"/>
+        <div id="join-error" class="inline-msg" role="alert"></div>
+        <button id="join-btn" class="btn btn-cyan" style="width:100%;margin-top:18px" disabled onclick="submitJoinCode()">Join Room</button>
+      </div>
+      <div id="join-pending" style="display:none;text-align:center;padding:10px 0">
+        <div class="wait-row" style="margin-bottom:14px"><div class="spin"></div><span>Request sent!</span></div>
+        <p style="color:var(--text2);font-size:.9rem;line-height:1.6">Waiting for <strong id="join-host-name">the host</strong> to let you in&hellip;</p>
+        <button class="btn btn-red btn-sm" style="margin-top:22px" onclick="cancelJoinRequest()">Cancel request</button>
       </div>
     </div>
   </div>
@@ -421,7 +555,7 @@ canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 0 0 1px #2
         <button id="btn-undo" class="btn btn-ghost" style="flex:1;font-size:.76rem" disabled>&larr; Undo</button>
         <button class="btn btn-ghost" style="flex:1;font-size:.76rem" onclick="flipBoard()">&#8645; Flip</button>
         <button id="btn-draw" class="btn btn-ghost" style="flex:1;font-size:.76rem" onclick="offerDraw()">&#189; Draw</button>
-        <button class="btn btn-red" style="font-size:.76rem;padding:7px 10px" onclick="resetCurrentGame()">&#8635;</button>
+        <button id="btn-reset" class="btn btn-red" style="font-size:.76rem;padding:7px 10px" onclick="resetCurrentGame()">&#8635;</button>
       </div>
     </div>
   </div>
@@ -501,6 +635,21 @@ canvas{display:block;touch-action:none;border-radius:8px;box-shadow:0 0 0 1px #2
     <div id="modal-actions" style="display:flex;flex-direction:column;gap:10px"></div>
   </div>
 </div>
+
+<!-- JOIN REQUEST MODAL (host side) -->
+<div id="join-request-modal" style="display:none;position:fixed;inset:0;background:#000c;backdrop-filter:blur(8px);z-index:150;align-items:center;justify-content:center">
+  <div style="background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:32px 28px;max-width:380px;width:90%;text-align:center">
+    <div style="font-size:2.2rem;margin-bottom:10px">&#128075;</div>
+    <h3 class="display" style="font-size:1.25rem;margin-bottom:8px"><span id="jr-name"></span> is requesting to join the room</h3>
+    <p style="color:var(--text2);font-size:.85rem;margin-bottom:22px;line-height:1.5">Approve to start the game, or deny to keep waiting for another opponent.</p>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-red" style="flex:1" onclick="denyJoin()">Deny</button>
+      <button class="btn btn-cyan" style="flex:1" id="jr-approve" onclick="approveJoin()">Approve</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
 
 <!-- CONFIRM MODAL -->
 <div id="confirm-modal" style="display:none;position:fixed;inset:0;background:#000c;backdrop-filter:blur(8px);z-index:200;align-items:center;justify-content:center">
@@ -678,7 +827,7 @@ function buildTCGrid(gridId){
 }
 function selectTC(i,gridId){
   selectedTC=TIME_CONTROLS[i];
-  ['duel-tc-grid','tourn-tc-grid'].forEach(id=>{
+  ['duel-tc-grid','tourn-tc-grid','online-tc-grid'].forEach(id=>{
     const g=document.getElementById(id);
     if(g) g.querySelectorAll('.tc-btn').forEach((el,j)=>el.classList.toggle('selected',j===i));
   });
@@ -761,21 +910,23 @@ function offerDraw(){
   if(myRole==='spectator')return;
   const offerer=myRole==='both'?(game.turn()==='w'?'white':'black'):myRole;
   if(drawOfferedBy===offerer){
-    drawOfferedBy=null;hidDrawBanner();
+    // Cancel offer
+    drawOfferedBy=null; hidDrawBanner();
     document.getElementById('btn-draw').textContent='\u00BD Draw';
-    if(roomParams)localStorage.removeItem('kf_draw_'+roomParams.fixtureId);
+    if(roomParams) drawRef(roomParams.fixtureId).set({offeredBy:''});
     return;
   }
   drawOfferedBy=offerer;
   document.getElementById('btn-draw').textContent='Cancel Offer';
   if(myRole==='both'){
+    // Same-device duel — show banner directly
     const oppName=offerer==='white'?
       document.getElementById('name-white').textContent:
       document.getElementById('name-black').textContent;
     showDrawBanner(oppName);
   } else if(roomParams){
-    localStorage.setItem('kf_draw_'+roomParams.fixtureId,offerer);
-    startDrawPoll();
+    // Tournament room — write to Firebase; Firebase listener on other tab picks it up
+    drawRef(roomParams.fixtureId).set({offeredBy: offerer});
   }
 }
 function showDrawBanner(offererName){
@@ -786,23 +937,28 @@ function hidDrawBanner(){
   document.getElementById('draw-banner').classList.remove('show');
 }
 function respondDraw(accept){
-  hidDrawBanner();drawOfferedBy=null;
+  hidDrawBanner(); drawOfferedBy=null;
   document.getElementById('btn-draw').textContent='\u00BD Draw';
-  if(roomParams)localStorage.removeItem('kf_draw_'+roomParams.fixtureId);
-  stopDrawPoll();
-  if(accept){stopClocks();triggerDrawResult();}
+  if(roomParams) drawRef(roomParams.fixtureId).set({offeredBy:''});
+  if(accept){
+    stopClocks();
+    // Write draw result to Firebase so hub tab and opponent's tab both update
+    if(roomParams) resultRef(roomParams.fixtureId).set({value:'draw'});
+    triggerDrawResult();
+  }
 }
 function triggerDrawResult(){
   const actions=buildResultActions('draw');
   showModal('\u{1F91D}','Draw Agreed','Both players agreed to a draw.',actions);
 }
-function buildResultActions(result){
-  // Record result
+function buildResultActions(result, fromRemote){
+  gameEnded = true;
+  // Write result to Firebase (room tabs) or record locally (same-device tournament)
   if(roomParams){
-    if(window.opener&&!window.opener.closed)
-      window.opener.postMessage({type:'match_result',fixtureId:roomParams.fixtureId,result},window.location.origin);
+    if(!fromRemote) resultRef(roomParams.fixtureId).set({value: result});
+    // The tournament hub's Firebase listener (openMatchRoom) picks this up automatically
   } else if(currentMatch&&tournament){
-    recordMatchResult(result,currentMatch.fixtureId);
+    recordMatchResult(result, currentMatch.fixtureId);
   }
   const actions=[];
   actions.push({label:'\u{1F4CA} Analyse Game', cls:'btn-cyan', fn:()=>{ openReview(); }});
@@ -814,9 +970,16 @@ function buildResultActions(result){
     updateNavButtons(allMoves.length,allMoves.length);
     refreshMoveList(game.history(),game.history().length-1);
   }});
+  if(roomParams && roomParams.online){
+    actions.push({label:'Leave Room', cls:'btn-ghost', fn:()=>{closeModal();leaveOnlineDuel();}});
+    return actions;
+  }
   actions.push({label:'Play Again', cls:'btn-ghost', fn:()=>{closeModal();resetCurrentGame();}});
   if(roomParams){
-    actions.push({label:'Close Room', cls:'btn-ghost', fn:()=>{window.close();}});
+    actions.push({label:'Close Room', cls:'btn-ghost', fn:()=>{
+      detachAllListeners();
+      window.close();
+    }});
   } else if(tournament){
     actions.push({label:'Tournament Hub', cls:'btn-ghost', fn:()=>{closeModal();showScreen('screen-tournament-hub');renderTournamentHub();}});
   } else {
@@ -824,21 +987,10 @@ function buildResultActions(result){
   }
   return actions;
 }
-function startDrawPoll(){
-  if(drawPollInterval)return;
-  drawPollInterval=setInterval(()=>{
-    if(!roomParams)return;
-    const offerer=localStorage.getItem('kf_draw_'+roomParams.fixtureId);
-    if(!offerer)return;
-    if(offerer!==myRole&&!document.getElementById('draw-banner').classList.contains('show')){
-      const nm=offerer==='white'?document.getElementById('name-white').textContent:document.getElementById('name-black').textContent;
-      showDrawBanner(nm);
-    }
-  },1500);
-}
-function stopDrawPoll(){
-  if(drawPollInterval){clearInterval(drawPollInterval);drawPollInterval=null;}
-}
+/* startDrawPoll / stopDrawPoll replaced by Firebase real-time listener
+   in attachFirebaseGameSync() — kept as no-ops for call-site compatibility */
+function startDrawPoll(){ /* no-op: handled by Firebase */ }
+function stopDrawPoll(){  /* no-op: handled by Firebase */ }
 
 /* resizeBoard: computes SZ from actual layout, never from zero-width elements.
    Called by: ResizeObserver (primary), window resize, flipBoard.
@@ -1043,22 +1195,34 @@ function onPointerUp(e){
 /* ─── MOVE EXECUTION ─────────────────────────────── */
 function doMove(from,to){
   const mv=game.move({from,to,promotion:'q'});if(!mv)return;
-  // Add increment to the side that just moved (before turn flips)
-  const justMoved=mv.color; // 'w' or 'b'
+  const justMoved=mv.color;
   addIncrement(justMoved);
   lastMove={from,to};selectedSq=null;validMoves=[];
-  // Cancel any pending draw offer on a move
+  // Exit review mode
   if(isReviewing()){reviewIdx=-1;allMoves=[];document.getElementById('review-bar').classList.remove('show');}
-  if(drawOfferedBy){drawOfferedBy=null;hidDrawBanner();document.getElementById('btn-draw').textContent='\u00BD Draw';if(roomParams)localStorage.removeItem('kf_draw_'+roomParams.fixtureId);}
+  // A move cancels our own draw offer and declines one we were ignoring
+  const bannerShown = document.getElementById('draw-banner').classList.contains('show');
+  if(drawOfferedBy || bannerShown){
+    drawOfferedBy=null;hidDrawBanner();
+    document.getElementById('btn-draw').textContent='\u00BD Draw';
+    if(roomParams) drawRef(roomParams.fixtureId).set({offeredBy:''});
+  }
   if(!clockActive&&game.history().length>=1) startClocks();
+  // Broadcast move to Firebase so other tabs/devices update instantly
+  writeMoveToFirebase();
   render();refreshGameUI();
   if(game.game_over()){stopClocks();setTimeout(handleGameOver,300);}
 }
 function resetCurrentGame(){
+  gameEnded=false;
   game.reset();lastMove=null;selectedSq=null;validMoves=[];drag=null;
-  drawOfferedBy=null;hidDrawBanner();stopDrawPoll();
+  drawOfferedBy=null;hidDrawBanner();
   document.getElementById('btn-draw').textContent='\u00BD Draw';
-  if(roomParams)localStorage.removeItem('kf_draw_'+roomParams.fixtureId);
+  if(roomParams){
+    // Reset Firebase room game state
+    drawRef(roomParams.fixtureId).set({offeredBy:''});
+    gameRef(roomParams.fixtureId).set({fen:'start',lastMoveFrom:'',lastMoveTo:'',history:'',ts:firebase.database.ServerValue.TIMESTAMP});
+  }
   initClocks();render();refreshGameUI();
 }
 
@@ -1068,207 +1232,170 @@ function startDuel(){
   const p2=(document.getElementById('duel-p2').value.trim()||'Player 2');
   myRole='both';
   currentMatch=null;
+  roomParams=null;
   boardFlipped=false;
-  launchGame(p1,p2,'1v1 Duel — '+selectedTC.label);
+  launchGame(p1,p2,'1v1 Duel \u2014 '+selectedTC.label);
 }
 
-/* ─── TOURNAMENT MODE ────────────────────────────── */
-/*
- * NEW: Tournament match rooms open in a NEW TAB via URL params.
- * The URL encodes: mode=room, white, black, round, fixtureId
- * When the new tab loads it detects the params and shows
- * the role selection screen instead of the home screen.
- * Result is posted back to the opener via window.opener.
- */
+/* ─── FIREBASE INIT ─────────────────────────────── */
+const firebaseConfig = {
+  apiKey:            "AIzaSyB4lEwebHUf_L-RUG4ixmWcZ6kdRgZMOHs",
+  authDomain:        "knightfall-chess-8390d.firebaseapp.com",
+  databaseURL:       "https://knightfall-chess-8390d-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:         "knightfall-chess-8390d",
+  storageBucket:     "knightfall-chess-8390d.firebasestorage.app",
+  messagingSenderId: "824749335237",
+  appId:             "1:824749335237:web:ab74fad6450d7a2cad86ac",
+  measurementId:     "G-Q338TC61RN"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
 
-let tournament=null;
-let currentMatch=null;
+/* Firebase path helpers */
+function roomRef(fixtureId)  { return db.ref('rooms/' + fixtureId); }
+function rolesRef(fixtureId) { return db.ref('rooms/' + fixtureId + '/roles'); }
+function gameRef(fixtureId)  { return db.ref('rooms/' + fixtureId + '/game'); }
+function drawRef(fixtureId)  { return db.ref('rooms/' + fixtureId + '/draw'); }
+function resultRef(fixtureId){ return db.ref('rooms/' + fixtureId + '/result'); }
+
+/* ─── TOURNAMENT MODE ────────────────────────────── */
+let tournament  = null;
+let currentMatch = null;
 
 function buildNameFields(){
-  const n=Math.min(8,Math.max(3,parseInt(document.getElementById('player-count').value)||4));
-  document.getElementById('player-count').value=n;
-  const div=document.getElementById('name-fields');div.innerHTML='';
+  const n = Math.min(8, Math.max(3, parseInt(document.getElementById('player-count').value)||4));
+  document.getElementById('player-count').value = n;
+  const div = document.getElementById('name-fields'); div.innerHTML = '';
   for(let i=0;i<n;i++){
-    const row=document.createElement('div');
-    row.innerHTML=`<div class="label" style="margin-bottom:5px">Player ${i+1}</div>
+    const row = document.createElement('div');
+    row.innerHTML = `<div class="label" style="margin-bottom:5px">Player ${i+1}</div>
       <input type="text" class="pname-input" placeholder="Name ${i+1}" maxlength="20" value="Player ${i+1}"/>`;
     div.appendChild(row);
   }
-  document.getElementById('start-tournament-btn').disabled=false;
+  document.getElementById('start-tournament-btn').disabled = false;
 }
 
 function genRoundRobin(players){
-  const ps=[...players];if(ps.length%2===1)ps.push('BYE');
-  const rounds=[];const half=ps.length/2;
+  const ps=[...players]; if(ps.length%2===1) ps.push('BYE');
+  const rounds=[]; const half=ps.length/2;
   for(let r=0;r<ps.length-1;r++){
     const round=[];
     for(let i=0;i<half;i++){
       const a=ps[i],b=ps[ps.length-1-i];
-      if(a!=='BYE'&&b!=='BYE')round.push({white:r%2===0?a:b,black:r%2===0?b:a,round:r+1});
+      if(a!=='BYE'&&b!=='BYE') round.push({white:r%2===0?a:b,black:r%2===0?b:a,round:r+1});
     }
-    rounds.push(round);ps.splice(1,0,ps.pop());
+    rounds.push(round); ps.splice(1,0,ps.pop());
   }
   return rounds;
 }
 
 function startTournament(){
-  const inputs=document.querySelectorAll('.pname-input');
-  const players=[...inputs].map((inp,i)=>(inp.value.trim()||`Player ${i+1}`));
+  const inputs = document.querySelectorAll('.pname-input');
+  const players = [...inputs].map((inp,i)=>(inp.value.trim()||`Player ${i+1}`));
   const seen={};
-  const unique=players.map(n=>{seen[n]=(seen[n]||0)+1;return seen[n]>1?n+' '+seen[n]:n;});
-  const rounds=genRoundRobin(unique);
-  const fixtures=rounds.flat().map((f,idx)=>({id:idx,white:f.white,black:f.black,round:f.round,status:'pending',result:null,wPts:0,bPts:0}));
-  const scores={};unique.forEach(p=>{scores[p]={pts:0,w:0,d:0,l:0,played:0};});
-  tournament={players:unique,rounds,fixtures,scores,name:'KnightFall Championship',tc:selectedTC};
-  document.getElementById('hub-title').textContent=tournament.name;
-  renderTournamentHub();showScreen('screen-tournament-hub');
+  const unique = players.map(n=>{ seen[n]=(seen[n]||0)+1; return seen[n]>1?n+' '+seen[n]:n; });
+  const rounds  = genRoundRobin(unique);
+  const fixtures = rounds.flat().map((f,idx)=>({
+    id:idx, white:f.white, black:f.black, round:f.round,
+    status:'pending', result:null, wPts:0, bPts:0
+  }));
+  const scores={};
+  unique.forEach(p=>{ scores[p]={pts:0,w:0,d:0,l:0,played:0}; });
+  tournament = {players:unique, rounds, fixtures, scores, name:'KnightFall Championship', tc:selectedTC};
+  document.getElementById('hub-title').textContent = tournament.name;
+  renderTournamentHub();
+  showScreen('screen-tournament-hub');
 }
 
-/* Open match room in a new browser tab, encoding fixture data in URL hash */
+/* Open match room in a new tab — fixture data encoded in URL hash */
 function openMatchRoom(fixtureId){
-  const f=tournament.fixtures[fixtureId];
-  f.status='live';
+  const f = tournament.fixtures[fixtureId];
+  f.status = 'live';
   renderFixtures();
 
-  // Encode all needed data in URL hash as JSON (no server needed)
-  const tc=tournament&&tournament.tc?tournament.tc:selectedTC;
-  const data={mode:'room',fixtureId:f.id,white:f.white,black:f.black,round:f.round,tc:tc};
-  const hash='#room='+encodeURIComponent(JSON.stringify(data));
-  const url=window.location.href.split('#')[0]+hash;
-  const tab=window.open(url,'_blank');
+  // Initialise the Firebase room node so it exists before anyone joins
+  const tc = tournament.tc || selectedTC;
+  roomRef(fixtureId).set({
+    white:   f.white,
+    black:   f.black,
+    round:   f.round,
+    tc:      JSON.stringify(tc),
+    roles:   { white: false, black: false },
+    game:    { fen: 'start', lastMoveFrom: '', lastMoveTo: '', history: '' },
+    draw:    { offeredBy: '' },
+    result:  { value: '' },
+    ts:      firebase.database.ServerValue.TIMESTAMP,
+  });
 
-  // Listen for result posted back from the match tab
-  function onMessage(e){
-    if(e.source!==tab)return;
-    const msg=e.data;
-    if(msg&&msg.type==='match_result'&&msg.fixtureId===fixtureId){
-      window.removeEventListener('message',onMessage);
-      recordMatchResult(msg.result,fixtureId);
+  // Encode fixture ID in hash — all other data comes from Firebase
+  const hash = '#room=' + fixtureId;
+  const url  = window.location.href.split('#')[0] + hash;
+  window.open(url, '_blank');
+
+  // Listen for result written by the room tab back to Firebase
+  resultRef(fixtureId).on('value', snap => {
+    const val = snap.val();
+    if(val && val.value && val.value !== '') {
+      resultRef(fixtureId).off(); // stop listening
+      recordMatchResult(val.value, fixtureId);
       renderTournamentHub();
     }
-  }
-  window.addEventListener('message',onMessage);
-}
-
-function renderTournamentHub(){updateHubBadge();renderFixtures();renderLeaderboard();}
-function updateHubBadge(){
-  const done=tournament.fixtures.filter(f=>f.status==='done').length;
-  document.getElementById('hub-badge').textContent=`${done}/${tournament.fixtures.length} Played`;
-}
-
-function renderFixtures(){
-  const con=document.getElementById('fixtures-container');
-  const byRound={};tournament.fixtures.forEach(f=>{if(!byRound[f.round])byRound[f.round]=[];byRound[f.round].push(f);});
-  const totalRounds=Math.max(...Object.keys(byRound).map(Number));
-  let html='';
-  for(let r=1;r<=totalRounds;r++){
-    const matches=byRound[r]||[];
-    html+=`<div class="round-hd">Round ${r}</div><div class="fix-grid">`;
-    matches.forEach(f=>{
-      const cls=f.status==='done'?'done':f.status==='live'?'live':'';
-      const wCls=f.result==='white'?'winner':'',bCls=f.result==='black'?'winner':'';
-      const statusBadge=f.status==='done'?`<span class="badge badge-green" style="font-size:.6rem">Done</span>`:f.status==='live'?`<span class="badge badge-cyan" style="font-size:.6rem">Live</span>`:`<span class="badge" style="background:var(--surface2);color:var(--text3);border:1px solid var(--border);font-size:.6rem">Pending</span>`;
-      const scoreHtml=f.status==='done'
-        ?`<div class="fix-match"><span class="fix-player ${wCls}">${f.white}</span><span class="fix-score">${f.result==='white'?'1':f.result==='draw'?'&frac12;':'0'}</span><span style="color:var(--text3);font-size:.75rem">&ndash;</span><span class="fix-score">${f.result==='black'?'1':f.result==='draw'?'&frac12;':'0'}</span><span class="fix-player ${bCls}" style="text-align:right">${f.black}</span></div>`
-        :`<div class="fix-match"><span class="fix-player">${f.white}</span><span style="color:var(--text3);font-size:.75rem;margin:0 4px">vs</span><span class="fix-player" style="text-align:right">${f.black}</span></div>`;
-      const btnHtml=f.status!=='done'
-        ?`<button class="btn btn-cyan btn-sm" style="width:100%;font-size:.8rem" onclick="openMatchRoom(${f.id})">
-            &#9654; ${f.status==='live'?'Rejoin Match Room':'Open Match Room'}
-           </button>`
-        :'';
-      html+=`<div class="fix-card ${cls}" id="fix-${f.id}">
-        <div style="display:flex;align-items:center;justify-content:space-between">${statusBadge}<span class="mono" style="font-size:.68rem;color:var(--text3)">R${f.round}</span></div>
-        ${scoreHtml}${btnHtml}
-      </div>`;
-    });
-    html+='</div>';
-  }
-  con.innerHTML=html;
-}
-
-function renderLeaderboard(){
-  const con=document.getElementById('leaderboard-container');
-  const sorted=tournament.players.map(p=>({name:p,...tournament.scores[p]})).sort((a,b)=>b.pts-a.pts||b.w-a.w||a.name.localeCompare(b.name));
-  const donePct=Math.round(tournament.fixtures.filter(f=>f.status==='done').length/tournament.fixtures.length*100);
-  let html=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px"><h3 class="display" style="font-size:1.1rem">Standings</h3><span class="mono" style="font-size:.75rem;color:var(--text3)">${donePct}% complete</span></div>
-  <div class="lb-wrap"><table class="lb-table"><thead><tr><th>#</th><th>Player</th><th>Pts</th><th>W</th><th>D</th><th>L</th><th>Played</th></tr></thead><tbody>`;
-  sorted.forEach((p,i)=>{
-    const rankCls=i===0?'r1':i===1?'r2':i===2?'r3':'';
-    const medal=i===0?'&#127947;':i===1?'&#129352;':i===2?'&#129353;':'';
-    html+=`<tr><td><span class="lb-rank ${rankCls}">${medal||i+1}</span></td><td style="font-weight:500;color:var(--text)">${p.name}</td><td><span class="lb-pts">${p.pts}</span></td><td class="lb-stat">${p.w}</td><td class="lb-stat">${p.d}</td><td class="lb-stat">${p.l}</td><td class="lb-stat">${p.played}</td></tr>`;
   });
-  html+='</tbody></table></div>';
-  if(tournament.fixtures.every(f=>f.status==='done')){
-    const c=sorted[0];
-    html+=`<div style="margin-top:20px;background:var(--amber-dim);border:1px solid #ffb30055;border-radius:12px;padding:20px;text-align:center"><div style="font-size:2rem;margin-bottom:8px">&#127942;</div><h3 class="display" style="font-size:1.2rem;color:var(--amber);margin-bottom:4px">Tournament Champion</h3><div style="font-size:1.4rem;font-weight:700;color:var(--text)">${c.name}</div><div class="mono" style="color:var(--text2);font-size:.85rem;margin-top:4px">${c.pts} points &middot; ${c.w}W ${c.d}D ${c.l}L</div></div>`;
-  }
-  con.innerHTML=html;
 }
 
-function confirmExitTournament(){
-  showConfirm('Exit Tournament?','Your tournament progress will be lost.',()=>{tournament=null;currentMatch=null;showScreen('screen-home');});
+/* ─── ROLE SELECTION (Firebase-backed) ──────────────────────────
+   When a room URL (#room=<fixtureId>) is opened, we read roles
+   from Firebase. If both are taken → auto spectator.
+   Otherwise show role cards. Claiming a role writes to Firebase
+   so all other tabs see it immediately.
+────────────────────────────────────────────────────────────────── */
+let roomParams   = null;
+let fbListeners  = []; // track all Firebase listeners for cleanup
+
+function detachAllListeners(){
+  fbListeners.forEach(({ref, event}) => ref.off(event));
+  fbListeners = [];
 }
+function fbOn(ref, event, cb){ ref.on(event, cb); fbListeners.push({ref, event}); }
 
-/* ─── ROLE SELECTION (new tab) ───────────────────── */
-/*
- * Role claiming uses localStorage keyed by fixture ID so that
- * all tabs on the same device share claim state.
- *
- * Key:   "kf_room_<fixtureId>"
- * Value: JSON { white: bool, black: bool }
- *
- * Flow when a room tab opens:
- *   1. Read claimed roles from localStorage.
- *   2. If BOTH white+black are already claimed → auto-join as Spectator.
- *   3. Otherwise show the role screen, but grey-out / hide already-claimed roles.
- *   4. When a player claims a role, write it to localStorage immediately.
- *   5. On tab close / unload, release the claim so the player can rejoin.
- */
-
-let roomParams=null; // fixture data decoded from URL hash
-
-function roomKey(fixtureId){ return 'kf_room_'+fixtureId; }
-
-function getClaimed(fixtureId){
-  try{ return JSON.parse(localStorage.getItem(roomKey(fixtureId)))||{white:false,black:false}; }
-  catch(e){ return {white:false,black:false}; }
-}
-function setClaimed(fixtureId,claimed){
-  try{ localStorage.setItem(roomKey(fixtureId),JSON.stringify(claimed)); }catch(e){}
-}
-function clearClaim(fixtureId,role){
-  const c=getClaimed(fixtureId);
-  if(role==='white')c.white=false;
-  else if(role==='black')c.black=false;
-  setClaimed(fixtureId,c);
-}
-
-function showRoleScreen(data){
-  roomParams=data;
-  document.getElementById('role-match-label').textContent=`${data.white}  vs  ${data.black}`;
-  document.getElementById('role-round-label').textContent=`Round ${data.round}`;
-
-  const claimed=getClaimed(data.fixtureId);
-  const bothTaken=claimed.white&&claimed.black;
-
-  // Both player slots are taken → skip role screen, go straight to spectator
-  if(bothTaken){
-    joinAs('spectator');
-    return;
-  }
-
-  // Build role cards — disable already-claimed player slots
-  function playerCard(role,icon,avatarStyle,name,desc){
-    const taken=(role==='white'&&claimed.white)||(role==='black'&&claimed.black);
-    if(taken){
-      // Already claimed: show as greyed-out, not clickable
-      return `<div class="role-card" style="opacity:.35;cursor:not-allowed;border-color:var(--border2)">
-        <div class="role-avatar" style="${avatarStyle}">${icon}</div>
-        <div class="role-name">${name}</div>
-        <div class="role-desc">${desc}<br/><span style="color:var(--red);font-size:.72rem;font-weight:600">Already in game</span></div>
-      </div>`;
+function checkRoomHash(){
+  const hash = window.location.hash;
+  if(hash && hash.startsWith('#room=')){
+    const fixtureId = parseInt(hash.slice(6));
+    if(!isNaN(fixtureId)){
+      // Load room data from Firebase
+      roomRef(fixtureId).once('value', snap => {
+        const data = snap.val();
+        if(!data){ alert('Room not found. Ask the tournament host to re-open it.'); return; }
+        roomParams = {
+          fixtureId,
+          white: data.white,
+          black: data.black,
+          round:  data.round,
+          tc:     data.tc ? JSON.parse(data.tc) : null,
+        };
+        showRoleScreen(data.roles || {white:false, black:false});
+      });
     }
-    const cls=role==='white'?'white-role':'black-role';
+  }
+}
+
+function showRoleScreen(roles){
+  const data = roomParams;
+  document.getElementById('role-match-label').textContent = data.white + '  vs  ' + data.black;
+  document.getElementById('role-round-label').textContent = 'Round ' + data.round;
+
+  const bothTaken = roles.white && roles.black;
+  if(bothTaken){ joinAs('spectator'); return; }
+
+  function playerCard(role, icon, avatarStyle, name, desc){
+    const taken = (role==='white' && roles.white)||(role==='black' && roles.black);
+    if(taken) return `<div class="role-card" style="opacity:.35;cursor:not-allowed;border-color:var(--border2)">
+      <div class="role-avatar" style="${avatarStyle}">${icon}</div>
+      <div class="role-name">${name}</div>
+      <div class="role-desc">${desc}<br/><span style="color:var(--red);font-size:.72rem;font-weight:600">Already in game</span></div>
+    </div>`;
+    const cls = role==='white'?'white-role':'black-role';
     return `<div class="role-card ${cls}" onclick="joinAs('${role}')">
       <div class="role-avatar" style="${avatarStyle}">${icon}</div>
       <div class="role-name">${name}</div>
@@ -1276,42 +1403,53 @@ function showRoleScreen(data){
     </div>`;
   }
 
-  const container=document.getElementById('role-buttons');
-  container.innerHTML=
-    playerCard('white','&#9814;','background:#e8eaf018;border:2px solid #e8eaf033',data.white,'Play as White.<br/>Move only white pieces.')+
-    playerCard('black','&#9820;','background:#1a1e2a;border:2px solid var(--border2)',data.black,'Play as Black.<br/>Move only black pieces.')+
+  document.getElementById('role-buttons').innerHTML =
+    playerCard('white','&#9814;','background:#e8eaf018;border:2px solid #e8eaf033', data.white, 'Play as White.<br/>Move only white pieces.') +
+    playerCard('black','&#9820;','background:#1a1e2a;border:2px solid var(--border2)',  data.black, 'Play as Black.<br/>Move only black pieces.') +
     `<div class="role-card spectator-role" onclick="joinAs('spectator')">
       <div class="role-avatar" style="background:var(--amber-dim);border:2px solid #ffb30033">&#128065;&#65039;</div>
       <div class="role-name">Spectator</div>
       <div class="role-desc">Watch the game.<br/>No board interaction.</div>
     </div>`;
-
   showScreen('screen-role');
 }
 
 function joinAs(role){
-  myRole=role;
-  boardFlipped=(role==='black'); // black player sees board from their side by default
+  myRole     = role;
+  boardFlipped = (role === 'black');
+  if(roomParams.tc) selectedTC = roomParams.tc;
 
-  // Claim the role in localStorage so subsequent openers see it as taken
-  if(role==='white'||role==='black'){
-    const c=getClaimed(roomParams.fixtureId);
-    c[role]=true;
-    setClaimed(roomParams.fixtureId,c);
+  currentMatch = {fixtureId: roomParams.fixtureId, white: roomParams.white, black: roomParams.black};
 
-    // Release the claim when this tab closes so the player can rejoin
-    window.addEventListener('beforeunload',()=>clearClaim(roomParams.fixtureId,role));
+  // Claim role in Firebase (atomic transaction prevents double-claiming)
+  if(role === 'white' || role === 'black'){
+    rolesRef(roomParams.fixtureId).transaction(roles => {
+      if(!roles) roles = {white:false, black:false};
+      if(roles[role]){
+        // Someone beat us to it — fall back to spectator
+        myRole = 'spectator';
+        boardFlipped = false;
+      } else {
+        roles[role] = true;
+      }
+      return roles;
+    }, (err, committed, snap) => {
+      if(!committed || myRole==='spectator'){
+        myRole='spectator'; boardFlipped=false;
+      }
+      _launchRoomGame();
+    });
+    // Release claim when tab closes
+    if(role==='white'||role==='black'){
+      window.addEventListener('beforeunload', () => {
+        rolesRef(roomParams.fixtureId).child(role).set(false);
+      });
+    }
+  } else {
+    _launchRoomGame();
   }
-
-  if(roomParams.tc) selectedTC=roomParams.tc;
-  currentMatch={fixtureId:roomParams.fixtureId,white:roomParams.white,black:roomParams.black};
-  document.getElementById('score-line').style.display='';
-  document.getElementById('sc-left').textContent=roomParams.white;
-  document.getElementById('sc-right').textContent=roomParams.black;
-  document.getElementById('sc-display').textContent='0 \u2013 0';
-  setRoleBadge();
-  launchGame(roomParams.white,roomParams.black,`Round ${roomParams.round} \u2014 Match Room`);
 }
+
 
 function setRoleBadge(){
   const rd=document.getElementById('role-display');
@@ -1321,6 +1459,198 @@ function setRoleBadge(){
   else if(myRole==='both'){rd.textContent='Both Players';rb.className='badge badge-green';rb.textContent='Local';}
   else{rd.textContent='Spectator';rb.className='badge badge-amber';rb.textContent='Watching';}
   document.getElementById('spectator-bar').style.display=myRole==='spectator'?'':'none';
+}
+
+function _launchRoomGame(){
+  document.getElementById('score-line').style.display = '';
+  document.getElementById('sc-left').textContent  = roomParams.white;
+  document.getElementById('sc-right').textContent = roomParams.black;
+  document.getElementById('sc-display').textContent = '0 \u2013 0';
+  setRoleBadge();
+  launchGame(roomParams.white, roomParams.black, 'Round ' + roomParams.round + ' \u2014 Match Room');
+  attachFirebaseGameSync();
+}
+
+/* ─── FIREBASE REAL-TIME GAME SYNC ──────────────────────────────
+   After launchGame(), two-way sync:
+   • When WE make a move → write FEN + last move to Firebase
+   • When FIREBASE changes → read FEN and update our board
+   This makes moves appear instantly on every connected tab/device.
+────────────────────────────────────────────────────────────────── */
+let _suppressFbWrite = false; // prevent echo when we apply a remote update
+
+function attachFirebaseGameSync(){
+  if(!roomParams) return;
+  const fid = roomParams.fixtureId;
+
+  // Moves written by the other player. Our own writes echo back with the same
+  // FEN as our local board, so the FEN comparison below skips them.
+  fbOn(gameRef(fid), 'value', snap => {
+    const data = snap.val();
+    if(!data || !data.fen || data.fen === 'start') return;
+    if(data.fen === game.fen()) return;
+
+    const prevLen = game.history().length;
+    const hist = data.history ? data.history.split(',').filter(Boolean) : [];
+    game.reset();
+    hist.forEach(m => game.move(m));
+    const newLen = game.history().length;
+    lastMove = data.lastMoveFrom ? {from: data.lastMoveFrom, to: data.lastMoveTo} : null;
+    selectedSq = null; validMoves = [];
+
+    // The live position just changed, so leave any history review
+    if(isReviewing()){ reviewIdx = -1; allMoves = []; document.getElementById('review-bar').classList.remove('show'); }
+    // Opponent moved: credit their increment, and a move answers any draw offer
+    if(newLen === prevLen + 1) addIncrement(game.turn()==='w' ? 'b' : 'w');
+    hidDrawBanner();
+    if(drawOfferedBy && myRole !== 'both'){
+      drawOfferedBy = null;
+      document.getElementById('btn-draw').textContent = '\u00BD Draw';
+    }
+    if(!game.game_over()) startClocks();   // starts our clock after the first move; no-op if untimed/running
+    renderClocks();
+    render();
+    refreshGameUI();
+    if(game.game_over()) setTimeout(handleGameOver, 300);
+  });
+
+  // Draw offers
+  fbOn(drawRef(fid), 'value', snap => {
+    const data = snap.val();
+    const by = data && data.offeredBy ? data.offeredBy : '';
+    if(by === ''){
+      // Offer withdrawn, declined or answered
+      hidDrawBanner();
+      if(drawOfferedBy && myRole !== 'both'){
+        drawOfferedBy = null;
+        document.getElementById('btn-draw').textContent = '\u00BD Draw';
+      }
+      return;
+    }
+    if(by !== myRole){
+      const offererName = by === 'white'
+        ? document.getElementById('name-white').textContent
+        : document.getElementById('name-black').textContent;
+      showDrawBanner(offererName);
+    }
+  });
+
+  // Result written by the opponent's client (agreed draw or loss on time).
+  // Rule-based endings (mate, stalemate...) are detected locally via the move sync.
+  fbOn(resultRef(fid), 'value', snap => {
+    const data = snap.val();
+    if(!data || !data.value) return;
+    if(gameEnded || !game || game.game_over()) return;
+    handleRemoteResult(data.value);
+  });
+}
+
+function handleRemoteResult(value){
+  stopClocks();
+  let icon, title, body;
+  if(value === 'draw'){
+    icon = '\u{1F91D}'; title = 'Draw Agreed'; body = 'Both players agreed to a draw.';
+  } else {
+    const winnerName = document.getElementById('name-' + value).textContent;
+    icon = '\u23F0'; title = 'Time Out!'; body = '<strong>' + winnerName + '</strong> wins on time.';
+  }
+  showModal(icon, title, body, buildResultActions(value, true));
+}
+
+/* Write our move to Firebase after doMove() succeeds */
+function writeMoveToFirebase(){
+  if(!roomParams) return;
+  _suppressFbWrite = true;
+  const hist = game.history().join(',');
+  gameRef(roomParams.fixtureId).set({
+    fen:           game.fen(),
+    lastMoveFrom:  lastMove ? lastMove.from : '',
+    lastMoveTo:    lastMove ? lastMove.to   : '',
+    history:       hist,
+    ts:            firebase.database.ServerValue.TIMESTAMP,
+  }).then(() => { _suppressFbWrite = false; });
+}
+
+function renderTournamentHub(){ updateHubBadge(); renderFixtures(); renderLeaderboard(); }
+function updateHubBadge(){
+  const done  = tournament.fixtures.filter(f=>f.status==='done').length;
+  document.getElementById('hub-badge').textContent = done+'/'+tournament.fixtures.length+' Played';
+}
+
+function renderFixtures(){
+  const con = document.getElementById('fixtures-container');
+  const byRound = {};
+  tournament.fixtures.forEach(f=>{ if(!byRound[f.round]) byRound[f.round]=[]; byRound[f.round].push(f); });
+  const totalRounds = Math.max(...Object.keys(byRound).map(Number));
+  let html='';
+  for(let r=1;r<=totalRounds;r++){
+    const matches = byRound[r]||[];
+    html += `<div class="round-hd">Round ${r}</div><div class="fix-grid">`;
+    matches.forEach(f=>{
+      const cls = f.status==='done'?'done':f.status==='live'?'live':'';
+      const wCls = f.result==='white'?'winner':'', bCls = f.result==='black'?'winner':'';
+      const statusBadge = f.status==='done'
+        ? `<span class="badge badge-green" style="font-size:.6rem">Done</span>`
+        : f.status==='live'
+        ? `<span class="badge badge-cyan" style="font-size:.6rem">Live</span>`
+        : `<span class="badge" style="background:var(--surface2);color:var(--text3);border:1px solid var(--border);font-size:.6rem">Pending</span>`;
+      const scoreHtml = f.status==='done'
+        ? `<div class="fix-match"><span class="fix-player ${wCls}">${f.white}</span><span class="fix-score">${f.result==='white'?'1':f.result==='draw'?'&frac12;':'0'}</span><span style="color:var(--text3);font-size:.75rem">&ndash;</span><span class="fix-score">${f.result==='black'?'1':f.result==='draw'?'&frac12;':'0'}</span><span class="fix-player ${bCls}" style="text-align:right">${f.black}</span></div>`
+        : `<div class="fix-match"><span class="fix-player">${f.white}</span><span style="color:var(--text3);font-size:.75rem;margin:0 4px">vs</span><span class="fix-player" style="text-align:right">${f.black}</span></div>`;
+      const btnHtml = f.status!=='done'
+        ? `<button class="btn btn-cyan btn-sm" style="width:100%;font-size:.8rem" onclick="openMatchRoom(${f.id})">
+            &#9654; ${f.status==='live'?'Rejoin Match Room':'Open Match Room'}
+           </button>` : '';
+      html += `<div class="fix-card ${cls}" id="fix-${f.id}">
+        <div style="display:flex;align-items:center;justify-content:space-between">${statusBadge}<span class="mono" style="font-size:.68rem;color:var(--text3)">R${f.round}</span></div>
+        ${scoreHtml}${btnHtml}
+      </div>`;
+    });
+    html += '</div>';
+  }
+  con.innerHTML = html;
+}
+
+function renderLeaderboard(){
+  const con = document.getElementById('leaderboard-container');
+  const sorted = tournament.players
+    .map(p=>({name:p,...tournament.scores[p]}))
+    .sort((a,b)=>b.pts-a.pts||b.w-a.w||a.name.localeCompare(b.name));
+  const donePct = Math.round(tournament.fixtures.filter(f=>f.status==='done').length/tournament.fixtures.length*100);
+  let html = `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+    <h3 class="display" style="font-size:1.1rem">Standings</h3>
+    <span class="mono" style="font-size:.75rem;color:var(--text3)">${donePct}% complete</span>
+  </div>
+  <div class="lb-wrap"><table class="lb-table"><thead><tr>
+    <th>#</th><th>Player</th><th>Pts</th><th>W</th><th>D</th><th>L</th><th>Played</th>
+  </tr></thead><tbody>`;
+  sorted.forEach((p,i)=>{
+    const rankCls = i===0?'r1':i===1?'r2':i===2?'r3':'';
+    const medal   = i===0?'&#127947;':i===1?'&#129352;':i===2?'&#129353;':'';
+    html += `<tr><td><span class="lb-rank ${rankCls}">${medal||i+1}</span></td>
+      <td style="font-weight:500;color:var(--text)">${p.name}</td>
+      <td><span class="lb-pts">${p.pts}</span></td>
+      <td class="lb-stat">${p.w}</td><td class="lb-stat">${p.d}</td>
+      <td class="lb-stat">${p.l}</td><td class="lb-stat">${p.played}</td></tr>`;
+  });
+  html += '</tbody></table></div>';
+  if(tournament.fixtures.every(f=>f.status==='done')){
+    const c=sorted[0];
+    html += `<div style="margin-top:20px;background:var(--amber-dim);border:1px solid #ffb30055;border-radius:12px;padding:20px;text-align:center">
+      <div style="font-size:2rem;margin-bottom:8px">&#127942;</div>
+      <h3 class="display" style="font-size:1.2rem;color:var(--amber);margin-bottom:4px">Tournament Champion</h3>
+      <div style="font-size:1.4rem;font-weight:700;color:var(--text)">${c.name}</div>
+      <div class="mono" style="color:var(--text2);font-size:.85rem;margin-top:4px">${c.pts} points &middot; ${c.w}W ${c.d}D ${c.l}L</div>
+    </div>`;
+  }
+  con.innerHTML = html;
+}
+
+function confirmExitTournament(){
+  showConfirm('Exit Tournament?','Your tournament progress will be lost.',()=>{
+    tournament=null; currentMatch=null;
+    showScreen('screen-home');
+  });
 }
 
 /* ─── GAME LAUNCH & REFRESH ─────────────────────── */
@@ -1338,6 +1668,12 @@ function launchGame(whiteName,blackName,roomLabel){
   document.getElementById('btn-draw').textContent='½ Draw';
   document.getElementById('btn-draw').disabled=(myRole==='spectator');
   document.getElementById('btn-undo').disabled=true;
+  gameEnded=false;
+  const _online=!!(roomParams&&roomParams.online);
+  // Undo and Reset only change this device's board, so they are hidden in online duels
+  document.getElementById('btn-undo').style.display=_online?'none':'';
+  document.getElementById('btn-reset').style.display=_online?'none':'';
+  if(!roomParams||_online) document.getElementById('score-line').style.display='none';
   initClocks();
   if(roomParams&&myRole!=='spectator')startDrawPoll();
   showScreen('screen-game');
@@ -1418,7 +1754,7 @@ function enterReview(){
   // Snapshot current full history
   allMoves = game.history({verbose:true});
   reviewIdx = allMoves.length; // start at tip (live position)
-  stopClocks(); // pause clock while reviewing
+  if(!roomParams) stopClocks(); // pause clock while reviewing (never in a live room game, or you could freeze your clock)
   updateReviewBar();
 }
 
@@ -1501,9 +1837,9 @@ function updateReviewBar(){
 
 function refreshMoveList(hist, highlightIdx){
   const ml = document.getElementById('move-list');
-  const empty = document.getElementById('move-empty');
   document.getElementById('move-count').textContent = hist.length + (hist.length===1?' move':' moves');
-  if(!hist.length){ ml.innerHTML=''; ml.appendChild(empty); return; }
+  // Rebuild the placeholder each time: it is destroyed whenever moves are rendered, so it can't be re-attached
+  if(!hist.length){ ml.innerHTML='<div id="move-empty" style="color:var(--text3);font-size:.75rem;padding:4px 0">No moves yet.</div>'; return; }
   let html='';
   for(let i=0;i<hist.length;i+=2){
     const n=Math.floor(i/2)+1, wm=hist[i]||'', bm=hist[i+1]||'';
@@ -1535,6 +1871,7 @@ function updateNavButtons(idx, total){
 /* ─── GAME OVER ──────────────────────────────────── */
 function handleGameOver(){
   if(!game.game_over())return;
+  if(gameEnded)return;
   let icon,title,body,result;
   if(game.in_checkmate()){
     result=game.turn()==='w'?'black':'white';
@@ -1546,12 +1883,12 @@ function handleGameOver(){
   else{result='draw';icon='\u00BD';title='Draw';body='The game ends in a draw.';}
 
   stopClocks();
-  // Record result for tournament BEFORE building actions (so score is committed)
+  gameEnded=true;
+  // Write result to Firebase (hub tab listener picks it up) or record locally
   if(roomParams){
-    if(window.opener&&!window.opener.closed)
-      window.opener.postMessage({type:'match_result',fixtureId:roomParams.fixtureId,result},window.location.origin);
+    resultRef(roomParams.fixtureId).set({value: result});
   } else if(currentMatch&&tournament){
-    recordMatchResult(result,currentMatch.fixtureId);
+    recordMatchResult(result, currentMatch.fixtureId);
   }
 
   const actions=[];
@@ -1566,6 +1903,11 @@ function handleGameOver(){
     updateNavButtons(allMoves.length, allMoves.length);
     refreshMoveList(game.history(), game.history().length-1);
   }});
+  if(roomParams && roomParams.online){
+    actions.push({label:'Leave Room', cls:'btn-ghost', fn:()=>{closeModal();leaveOnlineDuel();}});
+    showModal(icon,title,body,actions);
+    return;
+  }
   actions.push({label:'Play Again', cls:'btn-ghost', fn:()=>{closeModal();resetCurrentGame();}});
   if(roomParams){
     actions.push({label:'Close Room', cls:'btn-ghost', fn:()=>{window.close();}});
@@ -1591,9 +1933,27 @@ function recordMatchResult(result,fixtureId){
 }
 
 function handleGameBack(){
-  if(roomParams){window.close();return;}
-  if(tournament){showConfirm('Leave Match Room?','The current game state will be lost.',()=>{closeModal();showScreen('screen-tournament-hub');renderTournamentHub();});}
-  else showConfirm('Leave Game?','Your current game will be lost.',()=>{closeModal();showScreen('screen-home');});
+  if(roomParams && roomParams.online){
+    const over = gameEnded || (game && game.game_over());
+    showConfirm('Leave Room?', over ? 'You will leave the room and return to the home screen.'
+                                    : 'The game is still in progress. If you leave, your opponent will be told you left.',
+                () => leaveOnlineDuel());
+    return;
+  }
+  if(roomParams){
+    detachAllListeners();
+    window.close();
+    return;
+  }
+  if(tournament){
+    showConfirm('Leave Match Room?','The current game state will be lost.',()=>{
+      closeModal();showScreen('screen-tournament-hub');renderTournamentHub();
+    });
+  } else {
+    showConfirm('Leave Game?','Your current game will be lost.',()=>{
+      closeModal();showScreen('screen-home');
+    });
+  }
 }
 
 document.getElementById('btn-undo').addEventListener('click',()=>{
@@ -2160,22 +2520,505 @@ window.addEventListener('resize', () => {
   rvResizeTimer = setTimeout(() => { rvResizeBoard(); rvRenderBoard(rvIdx); }, 80);
 });
 
+/* ═══════════════════════════════════════════════════════════════════
+   ONLINE 1v1 DUEL  (players on separate devices, joined by room code)
+
+   Flow:  Create room -> 8-digit code -> host waits -> joiner enters code
+          -> host gets "<name> is requesting to join" -> Approve / Deny
+          -> approved: both sides start the game, denied: joiner is told.
+
+   Firebase layout (rooms/duel_<code>/):
+     lobby/hostName, lobby/status ('waiting'|'playing'), lobby/tc,
+     lobby/request {id,name,status:'pending'|'approved'|'denied'},
+     lobby/hostColor, lobby/guestName, lobby/left
+     game/, draw/, result/     <- same nodes the tournament rooms use, so the
+                                  existing move / draw / result sync is reused
+═══════════════════════════════════════════════════════════════════ */
+let gameEnded = false;                 // true once the current game has a result
+const clientId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+let onlineMode = null;                 // 'create' | 'join'
+let onlineName = '';
+let onlineCode = null;
+let onlineIsHost = false;
+let hostWaiting = false;
+let joinPending = false;
+let joinCode = null;
+let lobbyWatch = null;                 // {ref, cb}
+let connWatch  = null;                 // {ref, cb}
+
+/* Names come from other people's devices, so strip anything that could be markup */
+function sanitizeName(s){
+  return String(s == null ? '' : s).replace(/[\u0000-\u001f<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+}
+
+let _toastTimer = null;
+function showToast(msg, isErr){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { t.className = ''; }, 4200);
+}
+function setInlineMsg(id, msg, isErr){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.textContent = msg || '';
+  el.className = 'inline-msg' + (msg ? ' show' : '') + (msg && isErr ? ' err' : '');
+}
+
+/* Firebase calls can hang forever when the network is down, so every one gets a timeout */
+function withTimeout(promise, ms){
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))
+  ]);
+}
+/* Resolves once Firebase reports a live connection, rejects if that takes too long */
+function checkConnected(ms){
+  return new Promise((resolve, reject) => {
+    const ref = db.ref('.info/connected');
+    let done = false;
+    const cb = snap => {
+      if(snap.val() === true && !done){ done = true; clearTimeout(timer); ref.off('value', cb); resolve(); }
+    };
+    const timer = setTimeout(() => {
+      if(done) return;
+      done = true; ref.off('value', cb); reject(new Error('offline'));
+    }, ms);
+    ref.on('value', cb);
+  });
+}
+/* Calls onLost() if the connection drops after it was established */
+function watchConnection(onLost){
+  unwatchConnection();
+  const ref = db.ref('.info/connected');
+  let seen = false;
+  const cb = snap => {
+    if(snap.val() === true){ seen = true; }
+    else if(seen){ unwatchConnection(); onLost(); }
+  };
+  ref.on('value', cb);
+  connWatch = {ref, cb};
+}
+function unwatchConnection(){
+  if(connWatch){ connWatch.ref.off('value', connWatch.cb); connWatch = null; }
+}
+function lobbyDetach(){
+  if(lobbyWatch){ lobbyWatch.ref.off('value', lobbyWatch.cb); lobbyWatch = null; }
+}
+function duelRoom(code){ return roomRef('duel_' + code); }
+function genRoomCode(){ return String(Math.floor(10000000 + Math.random() * 90000000)); }  // 8 digits, never starts with 0
+
+/* ── Step 1: name ─────────────────────────────────────────────── */
+function chooseOnlineMode(mode){
+  onlineMode = mode;
+  const create = mode === 'create';
+  document.getElementById('online-name-title').textContent = create ? 'Create a Room' : 'Join a Room';
+  document.getElementById('online-name-sub').textContent = create
+    ? 'Enter your name and pick a time control. You will get an 8-digit room code to share with your opponent.'
+    : 'Enter your name first. Next you will be asked for the room code.';
+  document.getElementById('online-tc-wrap').style.display = create ? '' : 'none';
+  document.getElementById('online-name-btn').textContent = create ? 'Create Room' : 'Continue';
+  setInlineMsg('online-name-error', '');
+  const inp = document.getElementById('online-name');
+  inp.value = onlineName;
+  onOnlineNameInput();
+  showScreen('screen-online-name');
+  setTimeout(() => inp.focus(), 50);
+}
+function onOnlineNameInput(){
+  const ok = sanitizeName(document.getElementById('online-name').value).length > 0;
+  document.getElementById('online-name-btn').disabled = !ok;
+  if(ok) setInlineMsg('online-name-error', '');
+}
+function submitOnlineName(){
+  const inp = document.getElementById('online-name');
+  const n = sanitizeName(inp.value);
+  if(!n){ setInlineMsg('online-name-error', 'Please enter your name to continue.', true); return; }
+  inp.value = n;
+  onlineName = n;
+  if(onlineMode === 'create') createRoom(); else openJoinForm();
+}
+
+/* ── Host: create room ────────────────────────────────────────── */
+async function createRoom(){
+  const btn = document.getElementById('online-name-btn');
+  setInlineMsg('online-name-error', '');
+  btn.disabled = true; btn.textContent = 'Creating room\u2026';
+  try{
+    await checkConnected(6000);
+    let code = null;
+    for(let i = 0; i < 6 && !code; i++){
+      const candidate = genRoomCode();
+      // The transaction only succeeds if nobody is using this code, so codes are unique
+      const tx = await withTimeout(duelRoom(candidate).child('lobby').transaction(cur => {
+        if(cur !== null) return;
+        return {hostName: onlineName, status: 'waiting', tc: JSON.stringify(selectedTC), createdAt: Date.now()};
+      }), 10000);
+      if(tx.committed) code = candidate;
+    }
+    if(!code) throw new Error('no free room code');
+    onlineCode = code; onlineIsHost = true;
+    // If the host's connection drops while waiting, the room disappears instead of lingering
+    duelRoom(code).onDisconnect().remove().catch(() => {});
+    enterHostWaiting();
+  }catch(e){
+    console.error('createRoom failed', e);
+    setInlineMsg('online-name-error', 'Could not create the room. Please check your internet connection and try again.', true);
+  }finally{
+    btn.textContent = 'Create Room';
+    onOnlineNameInput();
+  }
+}
+
+function enterHostWaiting(){
+  hostWaiting = true;
+  closeJoinRequestModal();
+  document.getElementById('room-code-display').textContent = onlineCode.slice(0, 4) + ' ' + onlineCode.slice(4);
+  document.getElementById('wait-info').textContent = 'Hosted by ' + onlineName + ' \u2022 ' + selectedTC.label + ' (' + selectedTC.name + ')';
+  document.getElementById('copy-code-btn').textContent = 'Copy code';
+  showScreen('screen-online-wait');
+  lobbyDetach();
+  const lref = duelRoom(onlineCode).child('lobby');
+  lobbyWatch = {ref: lref, cb: hostOnLobby};
+  lref.on('value', hostOnLobby);
+  watchConnection(() => {
+    if(!hostWaiting) return;
+    abandonHostRoom(false);
+    showScreen('screen-online-choice');
+    showToast('Connection lost \u2014 your room was closed. Please create a new one.', true);
+  });
+}
+
+function hostOnLobby(snap){
+  if(!hostWaiting) return;
+  const lobby = snap.val();
+  if(!lobby){
+    abandonHostRoom(false);
+    showScreen('screen-online-choice');
+    showToast('The room is no longer available.', true);
+    return;
+  }
+  const req = lobby.request;
+  if(lobby.status === 'waiting' && req && req.status === 'pending'){
+    showJoinRequestModal(sanitizeName(req.name) || 'Someone');
+  } else {
+    closeJoinRequestModal();
+  }
+}
+
+let _pendingJoinerName = '';
+function showJoinRequestModal(name){
+  _pendingJoinerName = name;
+  document.getElementById('jr-name').textContent = name;      // textContent: never parsed as HTML
+  document.getElementById('jr-approve').disabled = false;
+  document.getElementById('join-request-modal').style.display = 'flex';
+}
+function closeJoinRequestModal(){
+  document.getElementById('join-request-modal').style.display = 'none';
+}
+
+async function approveJoin(){
+  if(!hostWaiting) return;
+  document.getElementById('jr-approve').disabled = true;
+  const rr = duelRoom(onlineCode);
+  try{
+    const hostColor = Math.random() < 0.5 ? 'white' : 'black';
+    // Game nodes first, so they exist by the time the guest sees "approved"
+    await withTimeout(rr.update({
+      game:   {fen: 'start', lastMoveFrom: '', lastMoveTo: '', history: '', ts: Date.now()},
+      draw:   {offeredBy: ''},
+      result: {value: ''}
+    }), 8000);
+    let guestName = '';
+    const tx = await withTimeout(rr.child('lobby').transaction(cur => {
+      if(!cur || cur.status !== 'waiting' || !cur.request || cur.request.status !== 'pending') return;
+      guestName = sanitizeName(cur.request.name) || 'Guest';
+      cur.status = 'playing';
+      cur.hostColor = hostColor;
+      cur.guestName = guestName;
+      cur.request.status = 'approved';
+      return cur;
+    }), 8000);
+    if(!tx.committed){
+      closeJoinRequestModal();
+      showToast('That player is no longer waiting. Still waiting for an opponent\u2026', true);
+      return;
+    }
+    rr.onDisconnect().cancel().catch(() => {});
+    beginOnlineDuel({code: onlineCode, isHost: true, hostName: onlineName, guestName, hostColor, tc: selectedTC});
+  }catch(e){
+    console.error('approveJoin failed', e);
+    document.getElementById('jr-approve').disabled = false;
+    showToast('Could not approve the request. Please try again.', true);
+  }
+}
+
+async function denyJoin(){
+  closeJoinRequestModal();
+  if(!hostWaiting) return;
+  try{
+    await withTimeout(duelRoom(onlineCode).child('lobby').child('request').transaction(cur =>
+      (cur && cur.status === 'pending') ? Object.assign({}, cur, {status: 'denied'}) : undefined
+    ), 8000);
+    showToast('Request denied. Still waiting for an opponent to join\u2026');
+  }catch(e){
+    console.error('denyJoin failed', e);
+    showToast('Could not deny the request. Please try again.', true);
+    if(_pendingJoinerName) showJoinRequestModal(_pendingJoinerName);
+  }
+}
+
+function cancelRoom(){
+  abandonHostRoom(true);
+  showScreen('screen-online-choice');
+}
+function abandonHostRoom(removeRoom){
+  hostWaiting = false;
+  closeJoinRequestModal();
+  lobbyDetach();
+  unwatchConnection();
+  if(removeRoom && onlineCode){
+    const rr = duelRoom(onlineCode);
+    rr.onDisconnect().cancel().catch(() => {});
+    rr.remove().catch(() => {});
+  }
+  onlineCode = null; onlineIsHost = false;
+}
+
+function copyRoomCode(){
+  const btn = document.getElementById('copy-code-btn');
+  const done = ok => {
+    btn.textContent = ok ? 'Copied!' : 'Press Ctrl+C to copy';
+    setTimeout(() => { btn.textContent = 'Copy code'; }, 1800);
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(onlineCode).then(() => done(true), () => done(false));
+  } else {
+    done(false);
+  }
+}
+
+/* ── Guest: join room ─────────────────────────────────────────── */
+function showJoinView(which){
+  document.getElementById('join-form').style.display = which === 'form' ? '' : 'none';
+  document.getElementById('join-pending').style.display = which === 'pending' ? '' : 'none';
+}
+function openJoinForm(){
+  joinPending = false;
+  showJoinView('form');
+  document.getElementById('join-code').value = '';
+  onJoinCodeInput();
+  setInlineMsg('join-error', '');
+  showScreen('screen-online-join');
+  setTimeout(() => document.getElementById('join-code').focus(), 50);
+}
+function onJoinCodeInput(){
+  const inp = document.getElementById('join-code');
+  const digits = inp.value.replace(/\D/g, '').slice(0, 8);
+  if(inp.value !== digits) inp.value = digits;
+  document.getElementById('join-btn').disabled = digits.length !== 8;
+  setInlineMsg('join-error', '');
+}
+
+async function submitJoinCode(){
+  if(joinPending) return;
+  const code = document.getElementById('join-code').value.replace(/\D/g, '');
+  if(code.length !== 8){ setInlineMsg('join-error', 'Please enter the full 8-digit room code.', true); return; }
+  const btn = document.getElementById('join-btn');
+  btn.disabled = true; btn.textContent = 'Checking room\u2026';
+  setInlineMsg('join-error', '');
+  const lref = duelRoom(code).child('lobby');
+  let cb = null;
+  const cleanup = () => { if(cb){ lref.off('value', cb); cb = null; } };
+  try{
+    await checkConnected(6000);
+    // Listen first: this loads the room into Firebase's local cache, so the
+    // transaction below runs against the real room instead of an empty value.
+    const first = await withTimeout(new Promise(resolve => {
+      let got = false;
+      cb = snap => { if(!got){ got = true; resolve(snap); } else joinOnLobby(snap); };
+      lref.on('value', cb);
+    }), 8000);
+    const lobby = first.val();
+    if(!lobby){
+      cleanup();
+      setInlineMsg('join-error', 'This room does not exist. The room code might be invalid \u2014 please check it and try again.', true);
+      return;
+    }
+    if(lobby.status !== 'waiting'){
+      cleanup();
+      setInlineMsg('join-error', 'This room already has two players. Please try another room code.', true);
+      return;
+    }
+    const tx = await withTimeout(lref.transaction(cur => {
+      if(!cur || cur.status !== 'waiting') return;
+      if(cur.request && cur.request.status !== 'denied') return;   // someone else is already asking
+      cur.request = {id: clientId, name: onlineName, status: 'pending', ts: Date.now()};
+      return cur;
+    }), 8000);
+    if(!tx.committed){
+      cleanup();
+      const now = tx.snapshot && tx.snapshot.val();
+      setInlineMsg('join-error',
+        !now ? 'This room does not exist. The room code might be invalid \u2014 please check it and try again.'
+             : now.status !== 'waiting' ? 'This room already has two players. Please try another room code.'
+             : 'Another player is already asking to join this room. Please try again in a moment.', true);
+      return;
+    }
+    // Request is live. If we disconnect, withdraw it so the host's prompt disappears.
+    joinCode = code; joinPending = true;
+    lobbyWatch = {ref: lref, cb};
+    lref.child('request').onDisconnect().remove().catch(() => {});
+    document.getElementById('join-host-name').textContent = sanitizeName(lobby.hostName) || 'the host';
+    showJoinView('pending');
+    watchConnection(() => failJoin('Error joining the room. Please try again!'));
+    joinOnLobby(tx.snapshot);
+  }catch(e){
+    console.error('join failed', e);
+    cleanup();
+    setInlineMsg('join-error', 'Error joining the room. Please try again!', true);
+  }finally{
+    btn.textContent = 'Join Room';
+    if(!joinPending) onJoinCodeInputKeepMsg();
+  }
+}
+/* re-enable the button without wiping an error message that was just shown */
+function onJoinCodeInputKeepMsg(){
+  const digits = document.getElementById('join-code').value.replace(/\D/g, '');
+  document.getElementById('join-btn').disabled = digits.length !== 8;
+}
+
+function joinOnLobby(snap){
+  if(!joinPending) return;
+  const lobby = snap.val();
+  if(!lobby){ failJoin('The host closed the room. Please enter another room code.'); return; }
+  const req = lobby.request;
+  if(!req || req.id !== clientId){ failJoin('Your join request is no longer active. Please try again.'); return; }
+  if(req.status === 'denied'){
+    failJoin('Host denied entry to the room! Please enter another room code or try again.');
+    return;
+  }
+  if(req.status === 'approved' && lobby.status === 'playing'){
+    joinPending = false;
+    unwatchConnection();
+    lobbyDetach();
+    snap.ref.child('request').onDisconnect().cancel().catch(() => {});
+    let tc = selectedTC;
+    try{ tc = JSON.parse(lobby.tc); }catch(e){}
+    beginOnlineDuel({
+      code: joinCode, isHost: false,
+      hostName: sanitizeName(lobby.hostName) || 'Host',
+      guestName: sanitizeName(lobby.guestName) || onlineName,
+      hostColor: lobby.hostColor === 'black' ? 'black' : 'white',
+      tc
+    });
+  }
+}
+
+/* Back to the code prompt with a message (denied, host left, lost connection...) */
+function failJoin(msg){
+  joinPending = false;
+  unwatchConnection();
+  lobbyDetach();
+  showJoinView('form');
+  document.getElementById('join-code').value = '';
+  onJoinCodeInput();
+  setInlineMsg('join-error', msg, true);
+  showScreen('screen-online-join');
+  setTimeout(() => document.getElementById('join-code').focus(), 50);
+}
+function cancelJoinRequest(){
+  if(lobbyWatch){
+    const rref = lobbyWatch.ref.child('request');
+    rref.onDisconnect().cancel().catch(() => {});
+    rref.transaction(cur => (cur && cur.id === clientId && cur.status === 'pending') ? null : undefined).catch(() => {});
+  }
+  joinPending = false;
+  unwatchConnection();
+  lobbyDetach();
+  openJoinForm();
+}
+function leaveJoinScreen(){
+  if(joinPending) cancelJoinRequest();
+  showScreen('screen-online-name');
+}
+
+/* ── Both players: start the game ─────────────────────────────── */
+function beginOnlineDuel(info){
+  hostWaiting = false;
+  closeJoinRequestModal();
+  lobbyDetach();
+  unwatchConnection();
+  onlineCode = info.code; onlineIsHost = info.isHost;
+
+  const hostIsWhite = info.hostColor === 'white';
+  const whiteName = hostIsWhite ? info.hostName : info.guestName;
+  const blackName = hostIsWhite ? info.guestName : info.hostName;
+  const iAmWhite  = info.isHost ? hostIsWhite : !hostIsWhite;
+
+  myRole = iAmWhite ? 'white' : 'black';
+  boardFlipped = !iAmWhite;               // each player sees their own pieces at the bottom
+  currentMatch = null;
+  roomParams = {fixtureId: 'duel_' + info.code, white: whiteName, black: blackName, round: '', tc: info.tc, online: true, code: info.code};
+
+  // launchGame() reads the global selectedTC for the clocks. Use this room's time control
+  // just for the launch, then restore the player's own pick so a later same-device duel isn't affected.
+  const prevTC = selectedTC;
+  selectedTC = info.tc;
+  try{
+    launchGame(whiteName, blackName, 'Online Duel \u2014 ' + info.tc.label + ' \u2014 Room ' + info.code);
+  } finally {
+    selectedTC = prevTC;
+  }
+  attachFirebaseGameSync();
+  fbOn(duelRoom(info.code).child('lobby').child('left'), 'value', snap => {
+    const who = snap.val();
+    if(who && who !== myRole) onOpponentLeft();
+  });
+  showToast('Game started \u2014 you are playing ' + (iAmWhite ? 'White' : 'Black') + '.');
+}
+
+function onOpponentLeft(){
+  if(gameEnded || (game && game.game_over())){
+    showToast('Your opponent has left the room.');
+    return;
+  }
+  stopClocks();
+  gameEnded = true;
+  showModal('\u{1F6AA}', 'Opponent Left', 'Your opponent has left the room, so the game cannot continue.', [
+    {label: 'OK \u2014 Stay on Board', cls: 'btn-outline', fn: closeModal},
+    {label: 'Leave Room', cls: 'btn-cyan', fn: () => { closeModal(); leaveOnlineDuel(); }}
+  ]);
+}
+
+function leaveOnlineDuel(){
+  const code = onlineCode, role = myRole;
+  stopClocks();
+  detachAllListeners();
+  if(code){
+    // First player out leaves a note for the other; whoever leaves last deletes the room
+    duelRoom(code).child('lobby').child('left')
+      .transaction(cur => cur ? undefined : role)
+      .then(tx => { if(!tx.committed) duelRoom(code).remove(); })
+      .catch(() => {});
+  }
+  roomParams = null; currentMatch = null;
+  onlineCode = null; onlineIsHost = false;
+  gameEnded = false;
+  closeModal();
+  showScreen('screen-home');
+}
+
 /* ─── BOOT ───────────────────────────────────────── */
 buildNameFields();
 buildTCGrid('duel-tc-grid');
 buildTCGrid('tourn-tc-grid');
+buildTCGrid('online-tc-grid');
 initStockfish(); // preload engine so it's ready when review opens
 
-// Check if this tab was opened as a match room (URL hash contains room data)
-(function checkRoomHash(){
-  const hash=window.location.hash;
-  if(hash&&hash.startsWith('#room=')){
-    try{
-      const data=JSON.parse(decodeURIComponent(hash.slice(6)));
-      if(data.mode==='room') showRoleScreen(data);
-    }catch(e){console.error('Failed to parse room data',e);}
-  }
-})();
+// If this tab was opened from a tournament hub (URL hash #room=<id>), load that room from Firebase
+checkRoomHash();
 
 let resizeTimer;
 window.addEventListener('resize',()=>{

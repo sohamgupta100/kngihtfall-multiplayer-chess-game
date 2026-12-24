@@ -22,7 +22,9 @@ chess.html
 │
 ├── <body>  (HTML screens — one div.screen per view)
 │   ├── #screen-home
-│   ├── #screen-duel-setup
+│   ├── #screen-duel-devices      (same device vs separate devices)
+│   ├── #screen-duel-setup        (same-device names + time control)
+│   ├── #screen-online-choice / -name / -wait / -join   (online duel lobby)
 │   ├── #screen-tournament-setup
 │   ├── #screen-tournament-hub
 │   ├── #screen-role
@@ -39,7 +41,8 @@ chess.html
     ├── Board rendering (render, renderDrag)
     ├── Input handling (click + drag + touch)
     ├── Move execution (doMove)
-    ├── 1v1 Duel mode
+    ├── 1v1 Duel mode (same device)
+    ├── Online 1v1 Duel (room codes, host approval, Firebase lobby)
     ├── Tournament mode (round-robin, rooms, leaderboard)
     ├── Role selection (new-tab rooms)
     ├── Game launch & UI refresh
