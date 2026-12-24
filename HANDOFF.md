@@ -344,4 +344,136 @@ A complete log of every feature, fix, architectural decision, and design change 
 
 ---
 
-*Last updated: Iteration 13*
+## Iteration 14 — Firebase Realtime Database Integration (Full Multiplayer)
+
+**Prompt:** The tournament mode isn't working in offline mode — moves in one tab don't update for the other player on a different device. Replace all localStorage/postMessage sync with Firebase Realtime Database so the game works across different devices and networks. Also host on GitHub Pages.
+
+### Problem with the old sync system
+The previous implementation used:
+- `localStorage` for role claiming and draw offers — only works between tabs on the **same browser on the same device**
+- `window.opener.postMessage()` for sending match results back to the hub — only works between tabs opened from the same parent tab in the same browser session
+
+Neither mechanism works across different devices or networks.
+
+### Firebase Realtime Database schema
+Each match room writes to `/rooms/<fixtureId>/`:
+
+```
+rooms/
+  <fixtureId>/
+    white:        "Player 1"         # player names
+    black:        "Player 4"
+    round:        1
+    tc:           "{...}"            # time control JSON
+    roles/
+      white:      false | true       # claimed by a player tab?
+      black:      false | true
+    game/
+      fen:        "rnbq..."          # current position FEN
+      lastMoveFrom: "e2"
+      lastMoveTo:   "e4"
+      history:    "e4,e5,Nf3,..."   # comma-separated SAN history
+      ts:         <server timestamp>
+    draw/
+      offeredBy:  "" | "white" | "black"
+    result/
+      value:      "" | "white" | "black" | "draw"
+```
+
+### What each piece does
+
+**`roomRef / rolesRef / gameRef / drawRef / resultRef`** — helper functions returning Firebase database references for each sub-path.
+
+**`openMatchRoom(fixtureId)`** — writes the initial room node to Firebase with all fixture data, then opens `#room=<fixtureId>` in a new tab. Also attaches a `resultRef.on('value')` listener so the hub tab updates the leaderboard the moment a result is written.
+
+**`checkRoomHash()`** — on new-tab load, reads `fixtureId` from URL hash, fetches room data from Firebase with `.once('value')`, and calls `showRoleScreen()` with the current roles.
+
+**`joinAs(role)`** — uses a Firebase **transaction** on `rolesRef` to atomically claim a role. If someone else claimed it between the role screen loading and the button press, the transaction fails and the player is automatically demoted to Spectator.
+
+**`attachFirebaseGameSync()`** — attaches three Firebase listeners after `launchGame()`:
+1. `gameRef.on('value')` — when the opponent makes a move, this fires. The listener rebuilds the full game from the stored history string and calls `render()` + `refreshGameUI()`. A `_suppressFbWrite` flag prevents echo (we don't re-apply our own writes).
+2. `drawRef.on('value')` — fires when either player offers or cancels a draw. Shows the banner to the correct side.
+3. `resultRef.on('value')` — fires if the opponent's tab writes a result (timeout, accepted draw). Triggers `handleGameOver()`.
+
+**`writeMoveToFirebase()`** — called inside `doMove()` after every valid move. Writes the full game history, current FEN, and last move coordinates to Firebase. All other connected tabs receive the update in under 100ms.
+
+**`detachAllListeners()`** — called when a room tab closes or navigates away. Removes all Firebase `.on()` listeners to prevent memory leaks and ghost callbacks.
+
+### What was removed
+- `localStorage` — completely eliminated (0 remaining references)
+- `window.opener.postMessage()` — completely eliminated (0 remaining references)  
+- `kf_room_*` and `kf_draw_*` localStorage keys — gone
+- `startDrawPoll()` / `stopDrawPoll()` — replaced with no-ops (Firebase listener handles draw offers in real time)
+- `getClaimed()` / `setClaimed()` / `clearClaim()` / `roomKey()` — removed
+
+### Hosting
+- GitHub Pages enabled on the `main` branch — site live at `https://sohamgupta100.github.io/kngihtfall-multiplayer-chess-game/chess.html`
+- Firebase project: `knightfall-chess-8390d` (Asia Southeast 1 region)
+
+---
+
+## Iteration 15 — Online 1v1 Duel (separate devices) + stability fixes
+
+**Prompt:** Upon pressing "1v1 Duel", ask "On how many devices would you like to play the game?" — *same device* (existing behaviour) or *separate devices*. Separate devices offers *Create room* / *Join/search room*. Both ask for a name first (required). Create makes a unique 8-digit room code and shows "Waiting for an opponent to join...". Joining with a valid code sends the host an "<opponent-name> is requesting to join the room" prompt (Approve / Deny). Approve starts the game; Deny returns the host to the waiting screen and tells the joiner "Host denied entry to the room! Please enter another room code or try again." and re-prompts for a code. Invalid code -> "room does not exist / code might be invalid". Network failure -> "Error joining the room. Please try again!".
+
+**Note on Firebase:** the request was to drop "Firebase sync" because the site is hosted on GitHub Pages. GitHub Pages only serves static files, so it cannot relay moves between two devices; the Firebase **Realtime Database** (already used by tournament rooms) is independent of hosting and works on GitHub Pages. Only Firebase **Hosting** (`firebase init/deploy`) is unnecessary. The online duel is built on the Realtime Database.
+
+### New screens (all in `chess.html`)
+`screen-duel-devices` -> `screen-duel-setup` (same device, unchanged) or `screen-online-choice` -> `screen-online-name` -> `screen-online-wait` (host) / `screen-online-join` (guest). Plus `#join-request-modal` (host approval prompt) and a `#toast` notifier.
+
+### Firebase layout
+Everything lives under `rooms/duel_<code>/` so one rule path (`rooms`) covers tournaments and duels:
+```
+lobby/hostName, status ('waiting'|'playing'), tc (JSON), createdAt
+lobby/request {id, name, status: 'pending'|'approved'|'denied', ts}
+lobby/hostColor, guestName      <- written on approval
+lobby/left                      <- role of whoever left first
+game/ draw/ result/             <- same nodes the tournament rooms use
+```
+
+### How it works
+- **Unique code:** `createRoom()` tries random 8-digit codes (first digit never 0) with a Firebase *transaction* that only succeeds if the room does not exist yet.
+- **Single requester:** the guest's `lobby` transaction only succeeds if there is no live request, so two people cannot both be "requesting" at once (the second sees "Another player is already asking to join").
+- **Cache priming:** the guest attaches a `value` listener *before* the transaction. Firebase transactions abort immediately if the local cache is empty, which would give a false "room not found".
+- **Approval:** the host writes the `game/draw/result` nodes first, then a transaction flips `lobby.status` to `playing` and `request.status` to `approved`; both sides then call `beginOnlineDuel()`.
+- **Disconnects:** `onDisconnect().remove()` deletes a waiting room if the host drops and withdraws a joiner's pending request if they drop. `watchConnection()` (`.info/connected`) tells each side. Every network call has a timeout because Firebase calls hang rather than fail when offline.
+- **Leaving:** `leaveOnlineDuel()` records who left; the other player is told. The last person out deletes the room.
+- **Names** from the other device are stripped of markup characters (`sanitizeName`) and shown with `textContent` where possible.
+- Online games reuse `attachFirebaseGameSync()`, with `roomParams.online = true`. Undo/Reset are hidden because they only change one local board.
+
+### Bugs found and fixed along the way
+1. **`setRoleBadge()` was missing** (deleted when the Firebase block replaced the old tournament section) but still called by `launchGame()`, so *no game could start*, including the same-device duel. Restored.
+2. **Tournament room links never loaded.** The boot code still ran the old JSON-hash parser, so `#room=<id>` did nothing. Boot now calls the Firebase `checkRoomHash()`.
+3. **`refreshMoveList()` crashed on the second game** (or after Reset) because it re-attached a "No moves yet" element that had been destroyed by rendering moves. It now rebuilds the placeholder.
+4. **Remote results were ignored.** An accepted draw or a time-out reached the other player's tab but `handleGameOver()` returned early (the position was not game-over by the rules), so they saw nothing. Added `handleRemoteResult()` and a `gameEnded` flag to prevent duplicate popups.
+5. **Opponent's clock never started / no increment** on the receiving side. The sync listener now starts the clock and credits the increment.
+6. **Draw offers never cleared** on the other side when withdrawn/declined, and a move did not decline an unanswered offer. Fixed.
+7. **Reviewing history paused your own clock** during a live room game. Clocks no longer pause in room games.
+8. A guest's time-control choice is no longer overwritten by the room's.
+(Fixes 4-7 also apply to tournament rooms.)
+
+### Testing
+No real two-device test was possible in the build environment. Instead the real `chess.html` was run in 2-3 headless browser windows (jsdom) wired to an in-memory fake of the Firebase Realtime Database: 83 checks covering name gating, code validation, wrong code, approve/deny, simultaneous joiners, connection loss (joining and hosting), moves/clocks/draws/checkmate/time-out across two clients, leaving and room cleanup, same-device regression, and tournament room links. ESLint `no-undef` is clean. **Not covered:** real network latency and how the new screens look in a real browser.
+
+### Database rules (action needed)
+Firebase "test mode" rules expire after 30 days. Replace them with rules scoped to `rooms` that also stop people listing every room code:
+```json
+{
+  "rules": {
+    "rooms": {
+      "$roomId": { ".read": true, ".write": true }
+    }
+  }
+}
+```
+If you applied the stricter rules suggested earlier (with `.validate` requiring `fen` and `turn`), replace them — they reject room creation.
+
+### Known limitations / ideas
+- No rematch button in online duels (leave and create a new room).
+- A player who closes the tab without pressing Leave is not announced to the opponent (their clock simply runs down).
+- Room codes are 8 digits and rules are open per room, so anyone who knows a code can read that room. Fine for casual play; real privacy needs Firebase Authentication.
+- Tournament rooms still show Undo/Reset, which only change one local board.
+
+---
+
+*Last updated: Iteration 15*

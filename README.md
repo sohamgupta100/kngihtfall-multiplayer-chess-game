@@ -10,10 +10,14 @@ A fully-featured, browser-based chess platform built as a **single HTML file** �
 
 ### 🎮 Two Game Modes
 
-**1v1 Duel**
-- Two players on the same device
-- Choose a time control before starting
-- Full move history, undo, board flip, draw offer
+**1v1 Duel** — you choose how many devices you will play on:
+- **Same device:** two players share one screen. Choose a time control, then play. Full move history, undo, board flip, draw offer.
+- **Separate devices (online room):** each player uses their own device.
+  - *Create room* — enter your name and pick a time control, and you get a unique 8-digit room code. You wait on a lobby screen ("Waiting for an opponent to join...").
+  - *Join / search room* — enter your name, then the room code. A wrong code shows "This room does not exist. The room code might be invalid".
+  - When someone enters a valid code, the host sees "**<name>** is requesting to join the room" and can **Approve** (the game starts for both) or **Deny** (the host returns to the lobby and the joiner is told "Host denied entry to the room!" and asked for a code again).
+  - Network problems while joining show "Error joining the room. Please try again!".
+  - Colours are assigned randomly. Moves, clocks, draw offers and time-outs sync live. Undo and Reset are hidden in online games (they would only change one player's board).
 
 **Tournament (Round-Robin)**
 - 3–8 players
@@ -91,18 +95,21 @@ Post-game review powered by **Stockfish 16 NNUE** — the strongest freely avail
 
 ## Getting Started
 
-No installation required.
-
-```bash
-# Clone the repo
-git clone https://github.com/your-username/knightfall-chess.git
-
-# Open in browser
-open chess.html
-# or just double-click chess.html in your file manager
+### Play online (live)
+The game is hosted on GitHub Pages:
+```
+https://sohamgupta100.github.io/kngihtfall-multiplayer-chess-game/chess.html
 ```
 
-That's it. Everything runs locally in the browser.
+### Run locally
+```bash
+git clone https://github.com/sohamgupta100/kngihtfall-multiplayer-chess-game.git
+cd kngihtfall-multiplayer-chess-game
+# Open directly — Firebase works over file:// for the game itself
+open chess.html
+```
+
+> **Stockfish note:** The game analysis feature requires `SharedArrayBuffer`. If your browser blocks it when opening from `file://`, serve locally instead: `npx serve .` then open `http://localhost:3000/chess.html`
 
 ---
 
@@ -112,12 +119,11 @@ That's it. Everything runs locally in the browser.
 |---|---|---|
 | [chess.js](https://github.com/jhlywa/chess.js) | 0.10.3 | Move validation, check/checkmate/draw detection, FEN/PGN |
 | [Stockfish](https://stockfishchess.org/) | 16 NNUE | Post-game analysis engine (WebAssembly, runs in-browser) |
+| [Firebase Realtime Database](https://firebase.google.com/products/realtime-database) | 10.12.0 | Real-time move sync, role claiming, draw offers, results across devices |
 | HTML5 Canvas | Native | Board rendering, piece drawing, drag ghost, review arrows |
 | [Rajdhani](https://fonts.google.com/specimen/Rajdhani) / [Inter](https://fonts.google.com/specimen/Inter) / [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) | via Google Fonts | Typography |
 
 No framework. No bundler. No build step. Pure HTML + CSS + JavaScript.
-
-> **Note on Tailwind CDN:** The project originally used Tailwind CSS via CDN. The current version uses hand-written CSS only. The Tailwind CDN warning (if you see it) is a leftover reference and is harmless.
 
 ---
 
