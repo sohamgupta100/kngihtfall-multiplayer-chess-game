@@ -476,4 +476,46 @@ If you applied the stricter rules suggested earlier (with `.validate` requiring 
 
 ---
 
-*Last updated: Iteration 15*
+## Iteration 16 — Rematch, forfeit on disconnect, Friendly/Competitive mode, new look, favicon
+
+**Prompt:** (1) add a Rematch button to online duels; (2) closing the tab should notify the opponent and hand them the win; (3) add Competitive vs Friendly mode (host's choice, next to the time control) — competitive has no undo for 1v1 duels and tournaments, friendly allows undo; (4) simpler chess.com-like board and pieces, more accurate and higher resolution; (5) a knight favicon.
+
+### Game mode (Friendly / Competitive)
+- `modeChoice = {duel, online, tourn}` holds each setup screen's selection (defaults: friendly, friendly, competitive). `buildModeToggle()` / `selectGameMode()` draw the toggle (`.seg` buttons).
+- The chosen mode travels with the game: same-device -> `gameMode` directly; online -> `lobby/mode`; tournament -> `tournament.mode` and `rooms/<id>/mode`. `launchGame()` shows/hides Undo and Reset from `gameMode`.
+- `canUndoNow()` is the single rule: friendly only; same device = anyone; in a room = only the player who made the last move, never after the game ended. `undoMove()` takes the move back and calls `writeMoveToFirebase()` so the opponent's board follows. Clocks are not rewound.
+- Reset: only on a shared screen in friendly mode. Rooms hide it (it would reset one board only).
+
+### Rematch (online duels)
+- Firebase node `rooms/duel_<code>/rematch = {by:'host'|'guest', status:'pending'|'accepted'|'declined', n, hostColor}`. `by` uses host/guest (not colours) because colours swap each game.
+- Request by transaction (`requestRematch`); the other side gets `#rematch-modal`. Accept (`respondRematch(true)`) writes the reset `game/draw/result` nodes and `rematch.accepted` in one multi-path update; both clients react in `onRematchChanged` -> `applyRematch(n, hostColor)` -> `startOnlineGame()`. `n` (game number) makes it idempotent. If both press at once, the second click accepts.
+- UI: `#btn-rematch` in the sidebar (visible only after the game ends) plus a Rematch button in the game-over popup.
+- `startOnlineGame()` is now the single place that sets names, roles, board orientation and launches the game (first game and every rematch).
+
+### Forfeit on leave / disconnect
+- **Leave button or closing the tab:** `pagehide` writes `lobby/left = 'host'|'guest'` (best effort). The other client runs `onOpponentLeft()` -> `claimForfeitWin('left')` -> "You Win!" and the result is stored with `reason:'left'`.
+- **Connection loss:** each player keeps `presence/<host|guest>` = true with `onDisconnect().set(false)` (re-armed on every reconnect via `.info/connected`). The opponent's `onOpponentOffline()` starts a `ABANDON_GRACE_SEC` (20 s) countdown bar; coming back cancels it, otherwise `claimForfeitWin('abandon')`.
+- Results now carry a `reason` ('time' | 'left' | 'abandon' | '') so a player who returns late sees an accurate message (`handleRemoteResult`).
+- Leaving a live game asks for confirmation and warns that it forfeits. Applies to online duels only; tournament rooms are unchanged.
+
+### Look
+- Board: chess.com-style green (`CLR.sqL #EEEED2`, `CLR.sqD #769656`), yellow last-move/selection, dark translucent move dots, red radial glow for check. The review board uses the same `CLR`; the engine arrow is amber.
+- Pieces: Cburnett SVG set (12 SVGs in `PIECE_SVG`). Each is rasterised once per size/pixel-density into an offscreen canvas (`drawPieceBitmap`) and blitted, so it is fast on old machines and crisp on retina. The old hand-drawn canvas pieces were replaced because they looked inaccurate.
+- Sharpness: canvases are now sized by `devicePixelRatio` (backing store = CSS size x DPR, `setTransform`), for both the game and review boards.
+- Captured pieces render as small piece icons (`.cap-piece`).
+- Favicon: knight on the app's dark tile, embedded as data URIs (PNG 64px + SVG) in `<head>`, so no extra files. Browsers cache favicons hard; use Ctrl+Shift+R if you still see the old one.
+- **Licence note:** Lichess lists Cburnett as GPLv2+ (copyleft). It is credited in README ("Credits & licences"). Chessnut (Apache 2.0) is a permissive drop-in alternative via `PIECE_SVG`.
+
+### Testing
+Harness extended to 144 checks (jsdom + in-memory fake Firebase): mode toggles on all three setup screens, competitive vs friendly undo (same device, online, tournament) including synced take-backs, rematch (request / decline / accept, colour swap, clocks reset, moves sync in game 2), tab-close forfeit, disconnect countdown (cancelled by reconnect, then forfeit), high-DPI canvas sizing, captured-piece icons, favicon links. ESLint `no-undef` clean. Piece artwork and favicon were checked by rendering them to images. **Not covered:** the real browser rendering of the new screens, and real network latency.
+
+### Known limitations
+- Tournament rooms still offer "Play Again" in the result popup, which resets only that tab's board (it is meant for casual use; results are already recorded).
+- Presence/forfeit and rematch apply to online duels, not tournament rooms.
+- A friendly take-back does not restore clock time or reverse an increment.
+- The 20 s grace period is a constant (`ABANDON_GRACE_SEC`).
+- Rooms are still readable by anyone who knows the code (see Iteration 15 notes on Firebase rules).
+
+---
+
+*Last updated: Iteration 16*

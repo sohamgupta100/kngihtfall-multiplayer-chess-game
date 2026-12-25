@@ -43,6 +43,8 @@ chess.html
     ├── Move execution (doMove)
     ├── 1v1 Duel mode (same device)
     ├── Online 1v1 Duel (room codes, host approval, Firebase lobby)
+    ├── Game mode (friendly / competitive, canUndoNow)
+    ├── Online duel: rematch, presence and forfeit
     ├── Tournament mode (round-robin, rooms, leaderboard)
     ├── Role selection (new-tab rooms)
     ├── Game launch & UI refresh
@@ -80,6 +82,7 @@ Then open `http://localhost:8080/chess.html`.
 - **Keep it single-file.** The whole point of this project is zero-dependency, drop-in usage. Don't introduce a build system, npm packages, or separate JS/CSS files.
 - **Comment your sections.** The script block uses `/* ─── SECTION NAME ─── */` delimiters — keep that convention.
 - **Update HANDOFF.md.** Add a new iteration entry describing what you changed and why. This is how future contributors understand design decisions.
+- **Pieces and licences.** The embedded piece SVGs (`PIECE_SVG`) carry their own licence (see the README's *Credits & licences*). Keep attribution if you change them.
 - **Test on mobile.** The layout is responsive; check that touch drag-and-drop still works after your change.
 - **Don't break tournament rooms.** The cross-tab `postMessage` + `localStorage` role-claim system is subtle — test with multiple browser tabs open.
 

@@ -17,7 +17,9 @@ A fully-featured, browser-based chess platform built as a **single HTML file** �
   - *Join / search room* — enter your name, then the room code. A wrong code shows "This room does not exist. The room code might be invalid".
   - When someone enters a valid code, the host sees "**<name>** is requesting to join the room" and can **Approve** (the game starts for both) or **Deny** (the host returns to the lobby and the joiner is told "Host denied entry to the room!" and asked for a code again).
   - Network problems while joining show "Error joining the room. Please try again!".
-  - Colours are assigned randomly. Moves, clocks, draw offers and time-outs sync live. Undo and Reset are hidden in online games (they would only change one player's board).
+  - Colours are assigned randomly. Moves, clocks, draw offers and time-outs sync live.
+  - **Rematch:** after a game either player can ask for a rematch. If the other accepts, colours swap and a fresh game starts in the same room; if they decline, the asker is told.
+  - **Leaving / closing the tab:** pressing Leave or closing the tab mid-game forfeits and the win goes to the opponent. If a player's connection simply drops, the opponent sees a 20-second countdown and is awarded the win if they don't come back.
 
 **Tournament (Round-Robin)**
 - 3–8 players
@@ -27,6 +29,16 @@ A fully-featured, browser-based chess platform built as a **single HTML file** �
 - Auto-spectator: if both player slots are already claimed, late joiners become spectators automatically
 - Live leaderboard (WCC-style): Points, Wins, Draws, Losses, Played — sorted by Pts → W → Name
 - Results post back to the tournament hub tab automatically via `postMessage`
+
+### ⚖ Friendly vs Competitive
+The host chooses a mode next to the time control, for same-device duels, online duels and tournaments:
+
+| Mode | Undo | Notes |
+|---|---|---|
+| **Friendly** | Allowed | On a shared screen either player can undo. In online duels and tournament rooms you can take back **your own last move**, and the take-back syncs to your opponent. Clocks are not rewound. |
+| **Competitive** | Not available | No undo and no reset during the game. |
+
+Defaults: Friendly for duels, Competitive for tournaments. Reset exists only on a shared screen in Friendly mode.
 
 ### ⏱ Time Controls
 12 presets covering all classical formats:
@@ -66,18 +78,11 @@ Post-game review powered by **Stockfish 16 NNUE** — the strongest freely avail
 - Returning to live position resumes the clock
 
 ### 🎨 Visual Design
-- **Dark gaming aesthetic** — deep navy-black (`#0a0c12`) base, electric cyan accent, amber gold for rankings
-- **Walnut & Ash board** — ash blonde light squares (`#E8D5B0`), rich walnut dark squares (`#7B4A2D`)
-- **Glass chess pieces** — 7-layer canvas rendering:
-  - Ambient occlusion shadow pool
-  - 3-stop radial gradient body (bright core → mid glass → transparent edge)
-  - Outer Fresnel rim glow
-  - Frosted inner face overlay
-  - Inner rim highlight
-  - Primary specular catch-light (upper-left)
-  - Caustic light patch (lower-right, light bending through glass)
-- White glass: icy crystal — brilliant, near-white with aqua tint
-- Black glass: smoked obsidian — deep indigo body, violet subsurface, blue-violet rim
+- **Dark gaming UI** — deep navy-black (`#0a0c12`) base, electric cyan accent, amber gold for rankings
+- **chess.com-style board** — cream (`#EEEED2`) and green (`#769656`) squares, yellow last-move / selection highlights, soft dots for legal moves, a red glow on a king in check
+- **Classic SVG pieces** — the familiar Staunton-style "Cburnett" set (see *Credits & licences*). Drawn as vector images, so they stay sharp at any board size and on high-DPI / retina screens
+- Captured pieces are shown as small piece icons beside the board
+- Knight favicon in the browser tab
 - Fonts: Rajdhani (display) · Inter (body) · JetBrains Mono (data/moves)
 
 ### Other In-Game Features
@@ -87,7 +92,7 @@ Post-game review powered by **Stockfish 16 NNUE** — the strongest freely avail
 - Check highlight (red king square)
 - Captured pieces strip above and below board
 - Board flip button (⇅) — works at any time, board fully functional in both orientations
-- Undo button
+- Undo (Friendly mode only, see Friendly vs Competitive)
 - Reset button
 - Responsive layout — stacks vertically on mobile
 
@@ -199,9 +204,14 @@ MIT — see [LICENSE](LICENSE).
 
 ---
 
+## Credits & licences
+- The project's own code is MIT-licensed (see [LICENSE](LICENSE)).
+- **Piece artwork** (the 12 SVGs embedded in `chess.html`, in the `PIECE_SVG` object) is the *Cburnett* set by Colin M.L. Burnett. [Lichess lists it as GPLv2+](https://github.com/lichess-org/lila/blob/master/COPYING.md), which is a copyleft licence, so those images keep their own licence rather than MIT. If you need a permissively licensed repo, swap them for another set, for example [Chessnut](https://github.com/LexLuengas/chessnut-pieces) (Apache 2.0): replace the `PIECE_SVG` entries (keys `wK wQ wR wB wN wP bK bQ bR bB bN bP`) and nothing else needs to change.
+- The board colours and general look are inspired by chess.com's default theme; no chess.com assets are used.
+
 ## Acknowledgements
 
 - [chess.js](https://github.com/jhlywa/chess.js) by Jeff Hlywa — rock-solid chess logic library
 - [Stockfish](https://stockfishchess.org/) — the world's strongest open-source chess engine
 - Move classification formula inspired by [chess.com](https://www.chess.com) and [Lichess](https://lichess.org) accuracy systems
-- Piece geometry inspired by classic Staunton designs, redrawn entirely in Canvas 2D
+- Chess pieces: the "Cburnett" set by [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett), via Lichess (see *Credits & licences* below)
